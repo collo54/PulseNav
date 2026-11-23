@@ -1,13 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../app_colors.dart';
-import '../app_spacing.dart';
+import 'pill_button.dart';
 
-/// Shared accessible control wrapper.
+/// Shared accessible control wrapper. Painting is delegated to [PillButton].
 ///
 /// Guarantees a hit area of at least 56x56dp (72dp tall when [edgeAction]),
-/// a complete [Semantics] label, and a state indicator that does not rely on
-/// color alone: [stateText] and a check/unchecked icon are always drawn.
+/// a complete Semantics label, and a state word in the Semantics value with
+/// a check icon and border weight as non-color cues.
 class AccessibleControl extends StatelessWidget {
   const AccessibleControl({
     super.key,
@@ -17,8 +16,14 @@ class AccessibleControl extends StatelessWidget {
     this.stateText,
     this.selected = false,
     this.edgeAction = false,
+    this.fullWidth = false,
+    this.fill,
+    this.visibleLabel,
     this.onPressedHaptic,
   });
+
+  /// Shorter visible text when it differs from the spoken [label].
+  final String? visibleLabel;
 
   /// Spoken and visible label.
   final String label;
@@ -29,8 +34,7 @@ class AccessibleControl extends StatelessWidget {
   /// Optional leading icon.
   final IconData? icon;
 
-  /// Text state indicator, e.g. "On" or "Off". Defaults to On/Off when
-  /// [selected] is the only state available.
+  /// State word, e.g. "On" or "Off". Defaults to On/Off from [selected].
   final String? stateText;
 
   final bool selected;
@@ -38,85 +42,27 @@ class AccessibleControl extends StatelessWidget {
   /// Primary edge-anchored action: minimum height 72dp.
   final bool edgeAction;
 
-  /// Hook for the tactile confirmation helper (task 1.16). Invoked once per
-  /// press, immediately before [onPressed]. Not implemented here.
+  final bool fullWidth;
+
+  final Color? fill;
+
+  /// Hook for the tactile confirmation helper. Invoked once per press,
+  /// immediately before [onPressed].
   final VoidCallback? onPressedHaptic;
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppColorPalette.of(context);
-    final enabled = onPressed != null;
-    final state = stateText ?? (selected ? 'On' : 'Off');
-    final fg = selected ? palette.onPrimary : palette.textPrimary;
-    final bg = selected ? palette.primary : palette.surfaceElevated;
-
-    return Semantics(
-      container: true,
-      button: true,
-      enabled: enabled,
-      selected: selected,
+    return PillButton(
       label: label,
-      value: state,
-      excludeSemantics: true,
-      onTap: enabled ? _handleTap : null,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minWidth: AppSpacing.touchMin,
-          minHeight:
-              edgeAction ? AppSpacing.edgeActionHeight : AppSpacing.touchMin,
-        ),
-        child: Material(
-          color: bg,
-          shape: RoundedRectangleBorder(
-            borderRadius: AppSpacing.borderRadiusMd,
-            side: BorderSide(
-              color: selected ? palette.borderStrong : palette.borderSubtle,
-              width: selected ? 2 : 1,
-            ),
-          ),
-          child: InkWell(
-            borderRadius: AppSpacing.borderRadiusMd,
-            onTap: enabled ? _handleTap : null,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md,
-                vertical: AppSpacing.xs,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (icon != null) ...[
-                    Icon(icon, color: fg),
-                    const SizedBox(width: AppSpacing.xs),
-                  ],
-                  Flexible(
-                    child: Text(
-                      label,
-                      style: TextStyle(color: fg, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Icon(
-                    selected
-                        ? Icons.check_circle
-                        : Icons.radio_button_unchecked,
-                    color: fg,
-                    size: 20,
-                  ),
-                  const SizedBox(width: AppSpacing.xxs),
-                  Flexible(child: Text(state, style: TextStyle(color: fg))),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+      onPressed: onPressed,
+      icon: icon,
+      stateText: stateText,
+      selected: selected,
+      edgeAction: edgeAction,
+      fullWidth: fullWidth,
+      fill: fill,
+      visibleLabel: visibleLabel,
+      onPressedHaptic: onPressedHaptic,
     );
-  }
-
-  void _handleTap() {
-    onPressedHaptic?.call();
-    onPressed?.call();
   }
 }

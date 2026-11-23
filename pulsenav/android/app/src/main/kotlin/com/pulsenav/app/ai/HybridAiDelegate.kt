@@ -40,7 +40,7 @@ class HybridAiDelegate(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     @Volatile
-    var readingMode: String = "spell"
+    var readingMode: String = "glance"
         private set
 
     /** Foreground start: download or warm up the on-device model. Runs off the main thread and never throws. */

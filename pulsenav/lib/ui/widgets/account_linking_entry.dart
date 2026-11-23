@@ -53,6 +53,7 @@ class _AccountLinkingEntryState extends ConsumerState<AccountLinkingEntry> {
           keyboardType: TextInputType.emailAddress,
           decoration: const InputDecoration(labelText: 'Email'),
         ),
+        const SizedBox(height: 8),
         TextField(
           controller: _password,
           obscureText: true,
@@ -61,6 +62,7 @@ class _AccountLinkingEntryState extends ConsumerState<AccountLinkingEntry> {
         const SizedBox(height: 8),
         AccessibleControl(
           label: 'Link account',
+          fullWidth: true,
           onPressed: _busy ? null : _link,
         ),
         if (failure != null) Text(failure),

@@ -1,6 +1,6 @@
 {
   "parameters": {
-    "morse_unit_ms": { "defaultValue": { "value": "80" }, "valueType": "NUMBER" },
+    "morse_unit_ms": { "defaultValue": { "value": "250" }, "valueType": "NUMBER" },
     "morse_min_perceptible_ms": { "defaultValue": { "value": "60" }, "valueType": "NUMBER" },
     "enable_cloud_fallback": { "defaultValue": { "value": "true" }, "valueType": "BOOLEAN" },
     "max_distilled_words": { "defaultValue": { "value": "2" }, "valueType": "NUMBER" },

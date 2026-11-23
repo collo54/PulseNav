@@ -6,61 +6,33 @@ import '../../datamodels/tactile_read_result.dart';
 import '../../providers/ai_reader_provider.dart';
 import '../../providers/routing_inspector_provider.dart';
 import '../../providers/telemetry_provider.dart';
-import '../app_colors.dart';
 import '../app_spacing.dart';
+import '../chip_style.dart';
+import 'status_chip.dart';
 
-/// One status pill: icon plus text, with a full-sentence [Semantics] label.
-/// Color only tints the border, so state never depends on color.
+/// One status pill: icon plus text on a flat fill, with a full-sentence
+/// [Semantics] label. The fill never carries the state alone.
 class StatusPill extends StatelessWidget {
   const StatusPill({
     super.key,
     required this.icon,
     required this.text,
     required this.semanticsLabel,
-    this.accent,
+    this.fill = ChipFill.whiteOutlined,
   });
 
   final IconData icon;
   final String text;
   final String semanticsLabel;
-  final Color? accent;
+  final ChipFill fill;
 
   @override
-  Widget build(BuildContext context) {
-    final palette = AppColorPalette.of(context);
-    return Semantics(
-      container: true,
-      label: semanticsLabel,
-      excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.xxs,
-        ),
-        decoration: BoxDecoration(
-          color: palette.surfaceElevated,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: accent ?? palette.borderStrong, width: 2),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 18, color: palette.textPrimary),
-            const SizedBox(width: AppSpacing.xxs),
-            Flexible(
-              child: Text(
-                text,
-                style: TextStyle(
-                  color: palette.textPrimary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => StatusChip(
+        icon: icon,
+        text: text,
+        semanticsLabel: semanticsLabel,
+        fill: fill,
+      );
 }
 
 /// The reader's status pills: connectivity, route (ON-DEVICE, CLOUD,
@@ -71,7 +43,6 @@ class TelemetryBadges extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final palette = AppColorPalette.of(context);
     final offline = ref.watch(offlineProvider).value ?? false;
     final reader = ref.watch(aiReaderProvider);
     final inspector = ref.watch(routingInspectorProvider);
@@ -81,14 +52,14 @@ class TelemetryBadges extends ConsumerWidget {
 
     final pills = <Widget>[
       if (offline)
-        StatusPill(
+        const StatusPill(
           icon: Icons.airplanemode_active,
           text: 'OFFLINE / AIRPLANE MODE',
           semanticsLabel: 'No network. Offline or airplane mode.',
-          accent: palette.offlineBadge,
+          fill: ChipFill.amber,
         ),
-      _routePill(palette, reader, lastRoute),
-      if (model != null) _modelPill(palette, model),
+      _routePill(reader, lastRoute, model),
+      if (model != null) _modelPill(model),
       reader.mode == ReadingMode.spell
           ? const StatusPill(
               icon: Icons.spellcheck,
@@ -109,48 +80,71 @@ class TelemetryBadges extends ConsumerWidget {
   }
 
   Widget _routePill(
-      AppColorPalette palette, ReaderState reader, RouteKind? last) {
+      ReaderState reader, RouteKind? last, OnDeviceModelEvent? model) {
     if (reader.deepVerifyBusy) {
-      return StatusPill(
+      return const StatusPill(
         icon: Icons.manage_search,
         text: 'DEEP VERIFY (running)',
         semanticsLabel: 'Deep Verify request is running',
-        accent: palette.cloudFallbackBadge,
+        fill: ChipFill.periwinkle,
       );
     }
     switch (last) {
       case RouteKind.deepVerifyCloud:
-        return StatusPill(
+        return const StatusPill(
           icon: Icons.manage_search,
           text: 'DEEP VERIFY',
           semanticsLabel: 'Last route: Deep Verify in the cloud',
-          accent: palette.cloudFallbackBadge,
+          fill: ChipFill.periwinkle,
         );
       case RouteKind.inCloud:
-        return StatusPill(
+        return const StatusPill(
           icon: Icons.cloud,
           text: 'CLOUD FALLBACK',
           semanticsLabel: 'Last route: cloud fallback',
-          accent: palette.cloudFallbackBadge,
         );
       case RouteKind.deterministicFallback:
-        return StatusPill(
+        return const StatusPill(
           icon: Icons.cloud_off,
           text: 'OFFLINE FALLBACK',
           semanticsLabel: 'Last route: offline fallback, no model was used',
-          accent: palette.offlineBadge,
+          fill: ChipFill.amber,
         );
       case RouteKind.onDevice:
-      case null:
         return const StatusPill(
           icon: Icons.smartphone,
           text: 'ON-DEVICE',
           semanticsLabel: 'Route: on-device',
+          fill: ChipFill.mint,
+        );
+      case null:
+        // No request yet: derive from the on-device model status.
+        final status = model?.status;
+        if (status == OnDeviceStatus.AVAILABLE) {
+          return const StatusPill(
+            icon: Icons.smartphone,
+            text: 'ON-DEVICE',
+            semanticsLabel: 'On-device, on-device model available',
+            fill: ChipFill.mint,
+          );
+        }
+        final word = switch (status) {
+          null => 'status unknown',
+          OnDeviceStatus.DOWNLOADABLE => 'downloadable',
+          OnDeviceStatus.DOWNLOADING => 'downloading',
+          _ => 'unavailable',
+        };
+        return StatusPill(
+          icon: Icons.cloud,
+          text: 'CLOUD',
+          semanticsLabel: status == null
+              ? 'Cloud, on-device model status unknown'
+              : 'Cloud, on-device model $word',
         );
     }
   }
 
-  Widget _modelPill(AppColorPalette palette, OnDeviceModelEvent m) {
+  Widget _modelPill(OnDeviceModelEvent m) {
     final (icon, word) = switch (m.status) {
       OnDeviceStatus.AVAILABLE => (Icons.check_circle, 'READY'),
       OnDeviceStatus.DOWNLOADABLE => (Icons.download, 'DOWNLOADABLE'),

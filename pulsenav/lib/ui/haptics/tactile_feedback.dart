@@ -9,14 +9,23 @@ import '../morse_haptic_signatures.dart';
 
 /// The four primary destinations. [pulseCount] is the Activity-Start pulse count.
 enum PrimaryDestination {
-  liveTactileReader(1, 'Live Tactile Reader'),
-  learnMorseDrill(2, 'Learn Morse Drill'),
-  calibrationSensitivity(3, 'Calibration and Sensitivity'),
-  practiceDecksCaregiverSync(4, 'Practice Decks and Caregiver Sync');
+  liveTactileReader(1, 'Live Tactile Reader', 'Reader'),
+  learnMorseDrill(2, 'Learn Morse Drill', 'Drill'),
+  calibrationSensitivity(3, 'Calibration and Sensitivity', 'Tune'),
+  practiceDecksCaregiverSync(
+    4,
+    'Practice Decks and Caregiver Sync',
+    'Decks',
+  );
 
-  const PrimaryDestination(this.pulseCount, this.label);
+  const PrimaryDestination(this.pulseCount, this.label, this.shortLabel);
   final int pulseCount;
+
+  /// Full name, used as the Semantics label.
   final String label;
+
+  /// Short visible name for the navigation bar and the app bar title.
+  final String shortLabel;
 }
 
 /// Haptic output built on Flutter's [HapticFeedback] and the native bridge.

@@ -28,6 +28,7 @@ object BridgeFactory {
         messenger: BinaryMessenger,
         textureRegistry: TextureRegistry,
         permissions: PermissionDelegate = NoOpPermissionDelegate(),
+        screen: ScreenDelegate = NoOpScreenDelegate(),
     ): WiredBridge {
         // The delegates need the bridge's emit and the bridge needs the delegates: late-bind through a holder.
         val holder = EmitHolder()
@@ -73,7 +74,7 @@ object BridgeFactory {
             aiBackend = { gateway.backendWireName },
         )
 
-        val bridge = PulseNavBridge(messenger, camera, haptics, ai, permissions)
+        val bridge = PulseNavBridge(messenger, camera, haptics, ai, permissions, screen)
         holder.target = bridge
         return WiredBridge(bridge, ai)
     }

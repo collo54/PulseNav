@@ -7,12 +7,15 @@ import '../core/ai_orchestrator.dart';
 import '../core/app_exceptions.dart';
 import '../core/low_confidence.dart';
 import '../core/morse_codec.dart';
+import '../core/playback_gate.dart';
+import '../core/volume_key_action.dart';
 import '../datamodels/app_remote_config.dart';
 import '../datamodels/route_event.dart';
 import '../datamodels/scan_session_record.dart';
 import '../datamodels/tactile_category.dart';
 import '../datamodels/tactile_preferences.dart';
 import '../datamodels/tactile_read_result.dart';
+import '../datamodels/volume_key_event.dart';
 import '../services/document_paths.dart';
 import '../services/firestore_service.dart';
 import '../services/native_bridge_provider.dart';
@@ -30,10 +33,22 @@ const Duration kSpellHoldDuration = Duration(milliseconds: 800);
 /// Movement budget for a Spell hold, in logical pixels (requirement 7.16).
 const double kSpellHoldMaxMovementPx = 10;
 
+/// Clock used to time the playback gate after a volume key press. Tests
+/// override it with a fake clock.
+final aiReaderClockProvider =
+    Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// Waits for a duration before gated playback. Tests override it to record
+/// the requested delay without waiting.
+final aiReaderSleepProvider = Provider<Future<void> Function(Duration)>(
+  (ref) =>
+      (Duration d) => Future<void>.delayed(d),
+);
+
 /// State of the reader.
 class ReaderState {
   const ReaderState({
-    this.mode = ReadingMode.spell,
+    this.mode = ReadingMode.smartGlance,
     this.playing = false,
     this.busy = false,
     this.deepVerifyBusy = false,
@@ -161,7 +176,63 @@ class AiReaderNotifier extends Notifier<ReaderState> {
   /// while another Smart Glance or Deep Verify request is running.
   Future<void> triggerDeepVerify() => _runGlance(deepVerify: true);
 
+  /// Time of the last accepted volume key press whose result has not started
+  /// playing yet. Set only for SmartGlance and DeepVerify decisions.
+  DateTime? _pressAt;
+
+  /// One volume key press (requirements 7.26 to 7.30). Volume Up runs Smart
+  /// Glance and Volume Down runs Deep Verify, in Spell and Smart Glance mode.
+  Future<void> onVolumeKey(VolumeKeyEvent event) async {
+    final action = VolumeKeyAction.decide(
+      direction: event.direction,
+      repeatCount: event.repeatCount,
+      otherKeyDown: event.otherKeyDown,
+      playing: state.playing,
+      busy: state.busy,
+    );
+    switch (action) {
+      case VolumeKeyActionKind.ignore:
+        return;
+      case VolumeKeyActionKind.stopPlayback:
+        await stopPlayback();
+      case VolumeKeyActionKind.busy:
+        unawaited(_playRaw(MorseHapticSignatures.busyBuzz()));
+      case VolumeKeyActionKind.smartGlance:
+      case VolumeKeyActionKind.deepVerify:
+        _pressAt = ref.read(aiReaderClockProvider)();
+        // Sent before the request, so the tick starts within 50 ms.
+        unawaited(_playRaw(MorseHapticSignatures.pressConfirm()));
+        await _runGlance(deepVerify: action == VolumeKeyActionKind.deepVerify);
+    }
+  }
+
+  /// Plays a short pattern without waiting for it. Never throws.
+  Future<void> _playRaw(HapticWaveform w) async {
+    try {
+      await _bridge.pulseRawWaveform(w.timings, w.amplitudes);
+    } on PulseNavException catch (e) {
+      state = state.copyWith(lastError: e.message);
+    } catch (e) {
+      debugPrint('haptic failed: ${e.runtimeType}');
+    }
+  }
+
+  /// Waits out the playback gate for a result that follows a volume key
+  /// press. Returns false when a newer action replaced this one meanwhile.
+  Future<bool> _passGate(int gen, DateTime? pressAt) async {
+    if (pressAt == null) return true;
+    final delay = PlaybackGate.delayBeforePlayback(
+      pressAt,
+      ref.read(aiReaderClockProvider)(),
+    );
+    if (delay > Duration.zero) await ref.read(aiReaderSleepProvider)(delay);
+    return gen == _generation;
+  }
+
   Future<void> _runGlance({required bool deepVerify}) async {
+    // Taken at once so a failed or ignored request never leaves a stale gate.
+    final pressAt = _pressAt;
+    _pressAt = null;
     if (state.busy) return;
     if (state.playing) await stopPlayback();
     final gen = ++_generation;
@@ -199,11 +270,13 @@ class AiReaderNotifier extends Notifier<ReaderState> {
       final low =
           !deepVerify && LowConfidence.isLowConfidence(result.distilledText, result.confidence);
       state = state.copyWith(lastResult: result, lowConfidence: low);
-      if (low) {
-        await _playHint(gen);
-      } else {
-        await _play(gen, result.distilledText,
-            category: result.category, prefs: prefs, rc: rc);
+      if (await _passGate(gen, pressAt)) {
+        if (low) {
+          await _playHint(gen);
+        } else {
+          await _play(gen, result.distilledText,
+              category: result.category, prefs: prefs, rc: rc);
+        }
       }
       _record(result);
     } finally {

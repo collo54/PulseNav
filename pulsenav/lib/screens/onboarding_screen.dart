@@ -10,6 +10,7 @@ import '../services/document_paths.dart';
 import '../services/firestore_service.dart';
 import '../ui/app_colors.dart';
 import '../ui/app_spacing.dart';
+import '../ui/app_typography.dart';
 import '../ui/haptics/tactile_feedback.dart';
 import '../ui/widgets/accessible_control.dart';
 import 'learn_morse_screen.dart';
@@ -115,14 +116,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       backgroundColor: palette.canvas,
       appBar: AppBar(
         title: const Text('Quickstart'),
-        backgroundColor: palette.surface,
-        foregroundColor: palette.textPrimary,
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).maybePop(),
             style: TextButton.styleFrom(
               minimumSize: const Size(AppSpacing.touchMin, AppSpacing.touchMin),
-              foregroundColor: palette.textPrimary,
+              foregroundColor: palette.ink,
             ),
             child: Text(done ? 'Close' : 'Skip'),
           ),
@@ -137,17 +136,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 container: true,
                 header: true,
                 child: Text('Feel your first letters',
-                    style: TextStyle(
-                        color: palette.textPrimary,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700)),
+                    style: AppTypography.screenTitle
+                        .copyWith(color: palette.ink)),
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
                 'In about 2 minutes you will learn E, T and A, then the '
                 'words AT and EAT. Tap the top half of the screen to feel a '
                 'prompt again. Use the bottom half to answer.',
-                style: TextStyle(color: palette.textPrimary, fontSize: 18),
+                style: AppTypography.body.copyWith(color: palette.ink),
               ),
               const SizedBox(height: AppSpacing.lg),
               AccessibleControl(
@@ -155,6 +152,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 icon: Icons.play_arrow,
                 stateText: 'Start',
                 edgeAction: true,
+                fullWidth: true,
+                fill: palette.pastelMint,
                 onPressedHaptic: haptic,
                 onPressed: () {
                   setState(() => _started = true);
@@ -167,6 +166,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               AccessibleControl(
                 label: 'Skip for now',
                 icon: Icons.skip_next,
+                fullWidth: true,
                 stateText: 'Skip',
                 onPressedHaptic: haptic,
                 onPressed: () => Navigator.of(context).maybePop(),

@@ -21,9 +21,9 @@ class TactilePreferences {
   final AppThemeMode themeMode;
 
   const TactilePreferences({
-    this.morseUnitMs = 80,
+    this.morseUnitMs = 250,
     this.intraCharGapMultiplier = 1.0,
-    this.interLetterGapMultiplier = 3.0,
+    this.interLetterGapMultiplier = 6.0,
     this.wordGapMultiplier = 7.0,
     this.dotAmplitude = 220,
     this.dashAmplitude = 255,
@@ -49,11 +49,11 @@ class TactilePreferences {
   }) =>
       TactilePreferences(
         morseUnitMs: readClampedInt(morseUnitMs,
-            fallback: 80, min: morseUnitMsMin, max: morseUnitMsMax),
+            fallback: 250, min: morseUnitMsMin, max: morseUnitMsMax),
         intraCharGapMultiplier:
             readDouble(intraCharGapMultiplier, fallback: 1.0),
         interLetterGapMultiplier: readDouble(interLetterGapMultiplier,
-            fallback: 3.0, min: interLetterGapMin, max: interLetterGapMax),
+            fallback: 6.0, min: interLetterGapMin, max: interLetterGapMax),
         wordGapMultiplier: readDouble(wordGapMultiplier,
             fallback: 7.0, min: wordGapMin, max: wordGapMax),
         dotAmplitude: readClampedInt(dotAmplitude,

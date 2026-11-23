@@ -63,14 +63,30 @@ class PrimaryNavigationShell extends ConsumerWidget {
                 .select(PrimaryDestination.values[i]),
             destinations: [
               for (final d in PrimaryDestination.values)
-                NavigationDestination(
-                  icon: Icon(_icons[d]),
-                  label: d.label,
-                  tooltip: '',
-                ),
+                _destination(ref, d, selected),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _destination(
+    WidgetRef ref,
+    PrimaryDestination d,
+    PrimaryDestination selected,
+  ) {
+    return Semantics(
+      container: true,
+      button: true,
+      selected: d == selected,
+      label: d.label,
+      excludeSemantics: true,
+      onTap: () => ref.read(selectedDestinationProvider.notifier).select(d),
+      child: NavigationDestination(
+        icon: Icon(_icons[d]),
+        label: d.shortLabel,
+        tooltip: '',
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../providers/app_startup_provider.dart';
 import '../app_colors.dart';
 import '../app_spacing.dart';
+import '../app_typography.dart';
 import '../haptics/tactile_control.dart';
 
 /// Shown while the native bridge is binding, and when binding fails.
@@ -34,11 +35,7 @@ class InitializationScreen extends ConsumerWidget {
                 child: Text(
                   failed ? unavailableMessage : 'Starting PulseNav',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: palette.textPrimary,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: AppTypography.screenTitle.copyWith(color: palette.ink),
                 ),
               ),
               if (firebaseError != null) ...[
@@ -46,7 +43,7 @@ class InitializationScreen extends ConsumerWidget {
                 Text(
                   'Cloud services unavailable: $firebaseError',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: palette.textPrimary),
+                  style: AppTypography.body.copyWith(color: palette.ink),
                 ),
               ],
               if (failed) ...[
@@ -55,6 +52,7 @@ class InitializationScreen extends ConsumerWidget {
                   label: 'Retry',
                   icon: Icons.refresh,
                   edgeAction: true,
+                  fullWidth: true,
                   onPressed: () =>
                       ref.read(appStartupProvider.notifier).retry(),
                 ),

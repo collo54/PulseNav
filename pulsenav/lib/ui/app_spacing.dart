@@ -18,8 +18,22 @@ abstract final class AppSpacing {
   static const double radiusMd = 14;
   static const double radiusLg = 20;
 
+  /// Flat editorial shape tokens (requirement 10.2).
+  static const double radiusTile = 16;
+  static const double radiusField = 12;
+  static const double radiusSegment = 10;
+
+  /// Gap between keypad pads and tiles.
+  static const double keyGap = 10;
+
   static const BorderRadius borderRadiusMd =
       BorderRadius.all(Radius.circular(radiusMd));
+  static const BorderRadius borderRadiusTile =
+      BorderRadius.all(Radius.circular(radiusTile));
+  static const BorderRadius borderRadiusField =
+      BorderRadius.all(Radius.circular(radiusField));
+  static const BorderRadius borderRadiusSegment =
+      BorderRadius.all(Radius.circular(radiusSegment));
   static const BorderRadius borderRadiusLg =
       BorderRadius.all(Radius.circular(radiusLg));
 }

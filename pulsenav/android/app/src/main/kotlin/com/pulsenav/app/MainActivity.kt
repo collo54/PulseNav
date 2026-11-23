@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.KeyEvent
+import android.view.WindowManager
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,6 +18,7 @@ import com.pulsenav.app.bridge.BridgeFactory
 import com.pulsenav.app.bridge.CameraPermissionCoordinator
 import com.pulsenav.app.bridge.PermissionDelegate
 import com.pulsenav.app.bridge.PulseNavBridge
+import com.pulsenav.app.bridge.ScreenDelegate
 import com.pulsenav.app.bridge.WiredBridge
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -56,6 +58,14 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    // Runs on the main thread (method channel calls arrive there).
+    private val screenDelegate = object : ScreenDelegate {
+        override fun setKeepScreenOn(on: Boolean) {
+            if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -64,7 +74,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         bridge?.dispose()
-        wired = BridgeFactory.create(this, flutterEngine.dartExecutor.binaryMessenger, flutterEngine.renderer, permissionDelegate)
+        wired = BridgeFactory.create(this, flutterEngine.dartExecutor.binaryMessenger, flutterEngine.renderer, permissionDelegate, screenDelegate)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
@@ -73,8 +83,13 @@ class MainActivity : FlutterFragmentActivity() {
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
+    // Volume keys: consumed (no system popup) only while Live Reader has them active; otherwise the
+    // system handles them. Both key-down and key-up are consumed so no stray volume change happens.
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
-        if (bridge?.handleVolumeKey(keyCode) == true) true else super.onKeyDown(keyCode, event)
+        if (bridge?.handleVolumeKey(keyCode, event) == true) true else super.onKeyDown(keyCode, event)
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
+        if (bridge?.handleVolumeKey(keyCode, event) == true) true else super.onKeyUp(keyCode, event)
 
     override fun onStart() {
         super.onStart()
@@ -89,6 +104,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onDestroy() {
         cameraPermission.drain(CameraPermissionCoordinator.DENIED)
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         bridge?.shutdownHardware()
         super.onDestroy()
     }

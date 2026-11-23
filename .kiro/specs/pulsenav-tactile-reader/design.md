@@ -11,6 +11,10 @@ The system has two parts inside `pulsenav-workspace/`:
 
 There is no custom backend and no Cloud Functions. Adaptive decks, weekly summaries and starter seeding run in Dart on the device. Firestore Security Rules in `firestore.rules` (workspace root) are the only server-side logic.
 
+### Motivation: The Deafblind User Operating the App Alone
+
+The main user is a Deafblind person who runs the app alone. That person cannot find on-screen buttons or scroll, but can reliably find the physical volume rocker by touch. The app already opens on Live Tactile Reader (the default destination), so the volume keys become the controls: Volume Up runs Smart Glance and Volume Down runs Deep Verify, in either reading mode. The on-screen gestures and the 72dp Deep Verify button stay for caregivers. A caregiver handles the camera permission dialog and onboarding on the first launch, and every later launch opens straight on Live Reader. Beginners also found the 80 ms Morse unit too fast. A unit of 250 ms with a 6-unit inter-letter gap gave them the confidence to learn, and they speed up over time on the Calibration screen, so these are the defaults for new users only. The design for this is in "Deafblind Solo Controls: Volume Keys, Ready Signal and Slow Defaults" under Architecture (requirements 1.5, 1.6, 1.25 to 1.29, 2.35 to 2.41, 5.17 to 5.19, 7.25 to 7.34, 8.21, 8.22).
+
 ### Key Design Decisions
 
 | Decision | Rationale |
@@ -238,6 +242,182 @@ This section covers requirements 6.45 to 6.48, 7.23 and 7.24. Device evidence: e
 - **ROI scaling.** The ROI offsets (15 to 40 px above `Landmark_8`) and width (160 px) are defined for a 720 px upright height and scaled by `CropGeometry.scaleRoi(actualUprightHeight)`. At an upright height of 720 px the numbers are unchanged. The reference is the upright frame height, so in portrait (a 1280x720 sensor frame becomes 720 wide and 1280 high) the scale is 1280/720. Telemetry stays normalized to the upright frame, so the Flutter overlay needs no change.
 - **Testing.** `CropGeometryTest` (JVM, Property 31): the crop is 60 percent by 35 percent of the frame, always inside the frame for fingertips anywhere (including corners and outside the frame), a null fingertip gives the full frame, and `scaleRoi` is linear in the frame height and returns 15, 40 and 160 px at 720.
 
+### Smart Glance Evidence Gate and Unverified Escalation
+
+This section covers requirements 2.31 to 2.34 and 6.61 to 6.76. It is specified here and not yet built (task 9.17, pending user research).
+
+**Why.** The users are deafblind and cannot check what the phone says. A confident wrong reading, above all a medication dose, is worse than "could not read". Field evidence from 23 Nov 2026:
+
+| Photo | Request-time ML Kit OCR | Smart Glance (`gemini-3.5-flash-lite`, thinking MINIMAL) | Deep Verify (`gemini-4-hydrogen`, budget 1024) |
+|---|---|---|---|
+| Printed medicine pack | Full packet text | `AGYCIN 500`, 0.99, correct | not run |
+| Handwritten prescription on a brown envelope | Nothing | `PARACETAMOL 250`, category label, 0.85. The 250 is probably invented from medical knowledge and the dose is missing. | `PARACET 2X3`, category dosage, 0.85 |
+
+ML Kit reads print well and handwriting poorly, so the amount of OCR text is a cheap on-device signal for print versus handwriting. The gate therefore delivers a Smart Glance result only when the OCR text backs it, and otherwise asks Deep Verify.
+
+**Pure Kotlin (no Android imports).**
+
+```kotlin
+// ai/OcrEvidence.kt
+enum class Evidence { STRONG, WEAK, EMPTY }
+object OcrEvidence {
+    const val MIN_WORDS = 3            // provisional, replace with values measured by tools/eval (task 9.17)
+    const val MIN_MEAN_CONF = 0.6f     // provisional
+    /** EMPTY when no token has text. STRONG when words >= MIN_WORDS and mean confidence >= MIN_MEAN_CONF. WEAK otherwise. */
+    fun classify(tokens: List<OcrToken>): Evidence
+}
+// ai/Grounding.kt
+object Grounding {
+    /** normalize(s) = s uppercased with everything except letters and digits removed (spaces, hyphens, punctuation). */
+    fun normalize(s: String): String
+    /** True when the distilled text has at least one word with a non-empty normalized form and every such word is a substring of normalize(ocrText). UNKNOWN, BLANK and NO TEXT are never grounded. */
+    fun isGrounded(distilledText: String, ocrText: String): Boolean
+}
+// ai/SmartGlanceGate.kt
+sealed interface GateDecision { object Deliver; object EscalateDeepVerify; object Hint }
+object SmartGlanceGate {
+    /** Deliver iff evidence == STRONG && grounded. Otherwise EscalateDeepVerify when deepVerifyAvailable, else Hint. */
+    fun decide(evidence: Evidence, grounded: Boolean, deepVerifyAvailable: Boolean): GateDecision
+}
+```
+
+A "word" for `classify` is a token that contains at least one letter or digit. The mean confidence is taken over those tokens. Substring matching on the normalized text tolerates ML Kit splitting or joining words (`AGYCIN 500` against `AGYCIN500mg`). The cost is that a short word such as `OD` can match inside a longer OCR word, so grounding is a plausibility check, not proof. That is why the prompt rules below also forbid invention.
+
+**Flow in `HybridTactileExtractor.extract` (Smart Glance only).** After step 6 (the existing low-confidence and handwriting escalation resend) and before step 8, when `opts.deepVerify` is false and the result did not come from `DeterministicFallback`:
+
+1. `evidence = OcrEvidence.classify(ocr)` and `grounded = Grounding.isGrounded(result.distilledText, ocrText)`.
+2. `deepVerifyAvailable = online && cloudAllowed && tokenOk && !quotaBlocked`. Cloud allowed is `enable_cloud_fallback`.
+3. `SmartGlanceGate.decide(...)`. `Deliver` returns the result with `verifiedByOcr = true`. `EscalateDeepVerify` sends one `escalating` progress event on the route EventChannel, then runs the Deep Verify path (steps 2 to 5 with `purpose = DeepVerify`, the full-frame Bitmap, `deep_verify_model`, `PREFER_IN_CLOUD`, 15000 ms) and returns that result with `verifiedByOcr = false`, route `DeepVerifyCloud` and reason `Unverified`. The full-frame Bitmap comes from `HybridAiDelegate`, which already captures it for a user-triggered Deep Verify, so it must hand the extractor both the crop and the full frame for a Smart Glance call.
+4. `Hint`, or an escalation that fails, times out or does not parse, returns `UNKNOWN`, confidence 0.0, category `general`, route `DeterministicFallback`, reason `Unverified`, `verifiedByOcr = true`. `LowConfidence.isLowConfidence` on the Dart side then plays the Try_Deep_Verify_Hint (Property 32), so the user can still try Deep Verify by hand.
+5. Exactly one route event and one log line are written per `extract` call. The route event describes the final result (the escalated request when one ran). The first Smart Glance request is not logged as its own route line; its failure and thinking-retry lines still follow requirements 6.43 and 6.60.
+
+The deterministic OCR fallback is built from OCR tokens, so it is grounded by construction and skips the gate (requirement 6.69). A user-triggered Deep Verify is never gated (requirement 6.70). A Smart Glance result that is itself `UNKNOWN` is never grounded and so escalates, which is intended: nothing legible in the crop should still get one full-frame attempt.
+
+**Prompt rules.** `PromptBuilder.build` adds the same four lines to the Smart Glance prompt and the Deep Verify prompt: output only characters that are visibly written; never add names, strengths or doses from medical knowledge; if a dosing frequency is visible (`2X3`, `1X2`, `1X3`, `TDS`, `BD`, `OD`) output the NAME plus the FREQUENCY within `max_distilled_words` with category `dosage`; if nothing is legible output `UNKNOWN`. A JVM test asserts the rules appear in both prompts. Prompt rules reduce invention but do not prove anything, which is why the gate does not rely on them alone.
+
+**Marker for the user.** `ExtractionResult` gets `verifiedByOcr: Boolean = true` and the bridge map carries it. In Dart, `TactileReadResult.verifiedByOcr` defaults to true when the key is absent and is not written to Firestore (it is not part of `ScanSessionRecord`, so the Security Rules and requirement 3.11 are unchanged). For a non-low-confidence result with `verifiedByOcr == false`, `AiReaderProvider` plays `MorseHapticSignatures.uncertainPrefix()` through `pulseRawWaveform`, then the Category_Prefix (if enabled), then the Morse pulses, and `AiDistillationCard` shows "Handwriting. Please confirm" in the live region.
+
+| Pattern | Pulses | Timings (ms) | Amplitudes |
+|---|---|---|---|
+| `uncertainPrefix()` | 3 pulses of 60 ms, gaps 80 ms | [0, 60, 80, 60, 80, 60] | [0, 160, 0, 160, 0, 160] |
+
+It differs from `activityStart` (100 ms pulses at 200 with 100 ms gaps, 1 to 4 pulses), `resetSwipeBuzz` (one 1200 ms pulse), the error pattern, the category prefixes (45 to 70 ms pulses at other counts or gaps: dosage 2, hazard 5, price 2 rising, room 1) and `tryDeepVerifyHint` (two 300 ms pulses). A Dart test compares it by value with every one of these and checks the pulse count, pulse length, gap and amplitude.
+
+**Busy pattern (reuse).** design.md and the code have no dedicated "processing" haptic. The existing busy indication is `ReaderState.busy` (Smart Glance controls disabled, hourglass state) plus `ReaderState.deepVerifyBusy`, which drives the `DEEP VERIFY (running)` pill in `TelemetryBadges` and the hourglass icon of `DeepVerifyButton`. An Unverified_Escalation reuses exactly these two. Dart cannot know that Kotlin escalated until a result arrives, so Kotlin sends one progress event `{"type":"escalating","reason":"unverified"}` on the existing route EventChannel just before the Deep Verify request. `RouteEvent.tryParse` returns `null` for it as for any non-route event, and a small `RouteProgress.tryParse` in `datamodels/route_event.dart` recognizes it; `AiReaderProvider` then sets `deepVerifyBusy` true until the call returns. This event is a new item on the channel contract and needs confirming at review.
+
+**Evaluation harness (first step of task 9.17, development tool, not shipped).** `tools/eval/` holds a script (Python 3 or Dart, standard library only) with a README. Input: a gitignored folder, for example `tools/eval/photos/`, of 15 to 20 labelled images (printed packs, handwritten envelopes, poor light) and a `labels.csv` or `labels.json` with `file`, `expectedText`, `expectedCategory`. For each image and each configuration (model plus thinking setting, from a small list in the script), it calls the Gemini REST `generateContent` endpoint that the Firebase AI Logic Developer API uses in development, with the app's prompt rules and response schema, and writes a report with exact-match accuracy, dose correctness (the expected dose or frequency token is present and no extra dose is invented), median and maximum latency, and a table of OCR evidence statistics (word count and mean confidence per image, split into print and handwriting). The OCR figures come from running ML Kit offline on the same images, or from values the user records in the labels file; the script reads them from an optional `ocr` column and the README explains how to produce it. The report is how `MIN_WORDS` and `MIN_MEAN_CONF` get chosen. The API key is read from `pulsenav/android/app/google-services.json` (`client[0].api_key[0].current_key`) at run time, is sent only in the request, and is never printed or written to the report. `.gitignore` excludes the photo folder and report output because photos may show personal data.
+
+**Unchanged.** The 10000, 15000 and 1500 ms limits, `deep_verify_model` and its thinking values, the per-model Smart Glance thinking config of task 9.16 and the 9 Remote Config keys.
+
+**Testing.** Property 35 and Property 36 (JVM, Kotest): `OcrEvidence`, `Grounding` and `SmartGlanceGate`. `HybridTactileExtractorTest` with `FakeHybridModelGateway`: a printed-pack case delivers the Smart Glance result with `verifiedByOcr = true` and one gateway call; a handwriting case (empty OCR, invented `PARACETAMOL 250`) makes a second call with `DeepVerify` purpose, the full-frame Bitmap and `deep_verify_model`, returns `verifiedByOcr = false`, route `DeepVerifyCloud` and reason `Unverified`, and writes one route line; an offline, quota-blocked and cloud-disabled case each returns `UNKNOWN` with no second call; a failed escalation returns `UNKNOWN`; a user-triggered Deep Verify is never gated; the deterministic fallback is not gated. `PromptBuilderTest` checks the four rules in both prompts. `RouteLogFormatterTest` checks `escalationReason=unverified`. Dart: `uncertainPrefix` values and distinctness, `RouteEvent` round trip with `unverified` (Property 27 still holds), `RouteProgress.tryParse`, `TactileReadResult` default `verifiedByOcr`, `AiReaderProvider` order (uncertain prefix, category prefix, Morse), no marker when `verifiedByOcr` is true, hint wins over marker for a low-confidence result, `deepVerifyBusy` set by the progress event, and a widget test for the card message and live region.
+
+### Deafblind Solo Controls: Volume Keys, Ready Signal and Slow Defaults
+
+This section covers requirements 1.5, 1.6, 1.11, 1.12, 1.25 to 1.29, 2.35 to 2.41, 3.9, 5.4, 5.17 to 5.19, 7.10, 7.25 to 7.34, 8.21 and 8.22 (task 9.18). The motivation is in the Overview.
+
+**Key flow.** Kotlin consumes the volume keys only while `volumeKeysActive` is true. It does not decide what a press means: it sends every key-down as an event and Dart decides with one pure function. This keeps the decision in one place that a property test can cover.
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant MA as MainActivity (Kotlin)
+    participant BR as NativeBridgeService
+    participant RP as AiReaderProvider
+    participant K as Kotlin pipeline
+    U->>MA: volume key down
+    alt volumeKeysActive false
+        MA-->>U: system volume (no interception)
+    else volumeKeysActive true
+        MA->>MA: consume key, no system popup, track down state
+        MA->>BR: {"type":"volumeKey","direction","repeatCount","otherKeyDown"}
+        BR->>RP: VolumeKeyEvent
+        RP->>RP: VolumeKeyAction.decide(...)
+        alt SmartGlance or DeepVerify
+            RP->>K: pulseRawWaveform(press confirmation) within 50 ms
+            RP->>K: runSmartGlance(deepVerify: false or true)
+            Note over RP,K: silence while Deep Verify processes
+            K-->>RP: result, then prefix and Morse as before
+        else StopPlayback
+            RP->>K: stopHaptics() within 50 ms, no request
+        else Busy
+            RP->>K: pulseRawWaveform(busyBuzz())
+        else Ignore
+            RP-->>RP: nothing
+        end
+    end
+```
+
+**Kotlin side.** `MainActivity.onKeyDown` and `onKeyUp` call `bridge.handleVolumeKey(keyCode, event)`. When `volumeKeysActive` is false it returns false and the system handles the key (requirement 1.6). When true it consumes both key-down and key-up for `KEYCODE_VOLUME_UP` and `KEYCODE_VOLUME_DOWN` (so the system popup never appears), keeps a small set of keys that are currently down, and on key-down emits the event with `repeatCount = event.repeatCount` and `otherKeyDown` = the other volume key is in the down set. A pure helper `bridge/VolumeKeyMapper.kt` (no Android imports) maps the key code to `up`, `down` or null and builds the event map, so a JVM test can cover it. `MorseUnit.kt` is removed because nothing else calls `step`. The TalkBack shortcut (both keys held) is handled by the accessibility service before the app sees a long hold, and the `otherKeyDown` flag makes the app do nothing if the keys reach it.
+
+**Decision function (Dart, pure).**
+
+```dart
+// core/volume_key_action.dart
+enum VolumeKeyActionKind { smartGlance, deepVerify, stopPlayback, busy, ignore }
+
+abstract final class VolumeKeyAction {
+  /// Checks in this order: repeat, both keys, playing, busy, direction.
+  static VolumeKeyActionKind decide({
+    required VolumeKeyDirection direction,
+    required int repeatCount,
+    required bool otherKeyDown,
+    required bool playing,   // Morse or a hint is playing
+    required bool busy,      // a Smart Glance or Deep Verify request is running
+  });
+}
+```
+
+| Order | Condition | Result | Haptic | Request |
+|---|---|---|---|---|
+| 1 | `repeatCount > 0` | Ignore | none | none |
+| 2 | `otherKeyDown` | Ignore | none | none |
+| 3 | `playing` | StopPlayback | none (the stop is the feedback) | none, the next press starts a new read |
+| 4 | `busy` | Busy | `busyBuzz()` | ignored |
+| 5 | direction up | SmartGlance | `pressConfirm()` within 50 ms | `runSmartGlance(deepVerify: false)` |
+| 5 | direction down | DeepVerify | `pressConfirm()` within 50 ms (the same pattern as for up) | `runSmartGlance(deepVerify: true)` |
+
+`AiReaderProvider` gets `onVolumeKey(VolumeKeyEvent)`. `playing` is the existing playback state that tap-to-stop uses (requirement 7.17), and `busy` is `ReaderState.busy`. SmartGlance calls the existing `runSmartGlance` path and DeepVerify calls the existing `triggerDeepVerify()`, so result handling (low-confidence hint, uncertain prefix, category prefix, Morse, session record) does not change. Both work in Spell and Smart Glance reading mode, because the request does not depend on the reading mode. `LiveReaderScreen` subscribes to `volumeKeyEvents` and forwards them; it no longer saves `morseUnitMs`.
+
+**Press confirmation and other patterns.** All are pure builders on `MorseHapticSignatures`, played through `pulseRawWaveform`. While a Deep Verify request processes, nothing vibrates until the result (the user chose this to avoid confusion), except the `busyBuzz()` answer to a press.
+
+| Builder | Timings (ms) | Amplitudes | Meaning |
+|---|---|---|---|
+| `pressConfirm()` | [40] | [255] | Volume Up or Volume Down accepted: one tick, the same for both keys (the user knows which end of the rocker was pressed) |
+| `busyBuzz()` | [150] | [150] | Press ignored, request still running |
+| `readyPattern()` | [60, 80, 250] | [180, 0, 255] | Camera running, a press will work |
+
+Distinctness (requirement 2.39). Two patterns are distinct when they differ in pulse count, or in some pulse or gap duration by at least 10 ms, or in some amplitude by at least 40. The nearest existing patterns are compared below.
+
+| Existing pattern | Shape | Closest new pattern | Why it is distinct |
+|---|---|---|---|
+| `activityStart(1)` | [100] @200 | `pressConfirm` [40] @255, `busyBuzz` [150] @150 | Duration differs by 60 and 50 ms |
+| `activityStart(2..4)` | 2 to 4 pulses of 100 ms @200 | `pressConfirm`, `busyBuzz` | Pulse count |
+| `resetSwipeBuzz` | [1200] @230 | `busyBuzz` | 1200 vs 150 ms |
+| error pattern | defined in task 1.8 and requirement 1.2 | all three | Compared by value in the test; if any pair fails the rule, change the new pattern, not the old one |
+| `categoryPrefix` dosage, hazard, price, room | [45,70,45] @200; 5 pulses; [60,60,60] @120/220; [70] @200 | all three | Count, or 20 ms or more in a pulse |
+| `tryDeepVerifyHint` | [300,150,300] @200 | `readyPattern` | Both have 2 pulses; ready has 60 and 250 ms pulses and a 80 ms gap, 40 or more ms from the hint in every duration |
+| `uncertainPrefix` | [60,80,60,80,60] @160 | `readyPattern`, `pressConfirm` | Count (3 vs 2 and 3 vs 1) |
+| alignment tick | 20 ms @60 | `pressConfirm` | 20 ms and 195 amplitude apart |
+| lock snap | 50 ms @160 | `pressConfirm` [40] @255 | Duration differs by 10 ms and amplitude by 95 |
+
+The snap and `pressConfirm` are the closest pair in duration. The snap only occurs while a finger is aligned under text and is much weaker (amplitude 160 vs 255), so Property 38 uses the amplitude arm of the rule for that pair.
+
+**Playback gate.** A result can arrive almost at once (the deterministic OCR fallback or an offline result), and its first pulses would merge with the Press_Confirmation tick. The pure helper `PlaybackGate.delayBeforePlayback(DateTime pressAt, DateTime resultAt, {int minGapMs = 500}) -> Duration` in `lib/core/playback_gate.dart` returns `max(0, minGapMs - (resultAt - pressAt))` as a `Duration`, so it is zero when `resultAt - pressAt >= 500 ms`. `AiReaderProvider` records `pressAt` (from an injectable clock) only when `VolumeKeyAction.decide` returns SmartGlance or DeepVerify, at the moment it plays `pressConfirm()`. When the result arrives, it waits `delayBeforePlayback(pressAt, clock.now())` before it starts the Uncertain_Prefix, Category_Prefix, Morse or Try_Deep_Verify_Hint, and it clears `pressAt` afterwards. A press that maps to StopPlayback, Busy or Ignore never sets `pressAt`, and results that do not come from a volume key press (on-screen triggers) are not delayed (requirement 7.35).
+
+**Ready signal.** `LiveReaderScreen` plays `readyPattern()` once when `startCameraPipeline()` returns true after the permission is granted (requirement 7.33). A pipeline restart (for example after the app returns from the background) plays it again. The Live Tactile Reader Activity-Start signature (1 pulse) belongs to navigation between primary destinations, so launching straight onto Live Reader plays only the ready pattern. This avoids two overlapping signals at start.
+
+**Keep screen on.** A new bridge command `setKeepScreenOn(on: bool)` is validated by `ArgValidator.setKeepScreenOn` and calls `window.addFlags` or `clearFlags` with `FLAG_KEEP_SCREEN_ON` on the main thread. `LiveReaderScreen` sets it true together with `setVolumeKeysActive(true)` and false when it becomes inactive. `MainActivity.onDestroy` clears it. Without it the screen would time out and stop the camera and volume keys for a user who cannot touch the screen to wake it.
+
+**Volume key ownership.** Only `LiveReaderScreen` sets `volumeKeysActive` true. `CalibrationScreen` stops subscribing to `volumeKeyEvents`, never calls `setVolumeKeysActive`, and removes the help text "Volume up and down change the Morse unit"; its sliders are the only way to change the unit. On every other screen the volume keys are the system volume. `VolumeKeyEvent` drops `morseUnitMs` and gains `repeatCount` (default 0) and `otherKeyDown` (default false); `tryParse` stays strict (requirement 1.26).
+
+**Starting mode.** `ReaderState.mode` defaults to `ReadingMode.smartGlance` (it was `spell`). The mode is held in memory only, so every app start opens in Smart Glance, which includes new users. A caregiver can switch to Spell on screen. The pills and the two-finger gestures are unchanged.
+
+**Slow defaults for new users.** `TactilePreferences.morseUnitMs` defaults to 250 and `interLetterGapMultiplier` to 6.0 (ranges 60..250 and 3.0..6.0 are unchanged). The tolerant parser in `fromJson` uses these as the fallback for a missing, null or wrong-type field, and the clamp keeps any stored in-range value. `AppRemoteConfig.morseUnitMs` defaults to 250 in `AppRemoteConfig.defaults`, in the `fromJson` fallback and in the `fromRemote` fallback. `RemoteConfigResolver.effectiveInterLetterGap` falls back to 6.0 when there are no prefs. `remoteconfig.template.json` publishes `morse_unit_ms` 250 (deployed with `firebase deploy --only remoteconfig --project fbailogic26vrt-3039`). Seeding (requirement 5.13) stores the effective Remote Config value, which is now 250 unless a fetched value differs. A document that already exists in `tactile_prefs` is never rewritten (requirement 5.17), so existing users keep their stored 80 ms or any other value. The Learn_Morse_Screen already reads the effective values, so learning mode plays at 250 ms and 6.0 for new users (requirement 8.22).
+
+**Removed.** Property 23 (volume key unit stepping), `MorseUnit.step`, `MorseUnit.kt`, `MorseUnitPropertyTest.kt` and the `morseUnitMs` field of the channel event are retired. Property 37 replaces the press logic, Property 38 covers the new builders and Property 39 covers the playback gate.
+
+**Testing.** Dart unit tests: defaults (new prefs 250 and 6.0; stored values preserved; missing field gives the new defaults), the Remote Config template test, `VolumeKeyEvent` parsing, Property 37, Property 38 with exact values, Property 39 with a fake clock, and widget or provider tests with a fake `NativeBridgeService` that Up calls `runSmartGlance(deepVerify: false)` and Down calls `runSmartGlance(deepVerify: true)` in both reading modes, that a press during playback calls `stopHaptics` and starts no request, that a press while busy plays `busyBuzz()` only, that a fast result after a press waits for the 500 ms gate and a late result does not, that a press that stops playback or is ignored opens no gate, that the ready pattern plays once after `startCameraPipeline` returns true, that `setKeepScreenOn` follows the screen, and that `CalibrationScreen` never calls `setVolumeKeysActive(true)`. Kotlin JVM tests: `VolumeKeyMapperTest` (key code mapping, event map with `repeatCount` and `otherKeyDown`), an `ArgValidator.setKeepScreenOn` case in Property 24, and the consume and pass-through rule if it is written as a pure function.
+
 ### Orientation and Rotation
 
 This section covers requirements 1.21, 2.26 to 2.28, 7.21 and 7.22. Users keep moving the phone, so the app works in portrait, reverse portrait, landscape and reverse landscape and never locks orientation.
@@ -249,6 +429,110 @@ This section covers requirements 1.21, 2.26 to 2.28, 7.21 and 7.22. Users keep m
 - **Dart side.** `PreviewGeometry` (`datamodels/preview_geometry.dart`) has `width`, `height`, `rotationDegrees`, a strict `tryParse` (positive sizes, rotation in 0, 90, 180, 270, otherwise null), `toJson` and a `quarterTurns` getter. `NativeBridgeService` adds `previewEvents` (valid events only) and `getPreviewInfo()`. `LiveReaderScreen` wraps the `Texture` in `RotatedBox(quarterTurns)` inside an `AspectRatio` of the upright size, letterboxed (`FittedBox`/centered, never cropped). The ROI box and fingertip reticle overlay sits in the same box, so normalized telemetry lines up with the picture. The Texture stays excluded from the accessibility tree.
 - **Layouts.** `AdaptiveShell` keeps its width breakpoints (below 600dp mobile, 600dp and above tablet split) and re-evaluates them on every orientation change through `LayoutBuilder`. Providers hold the state, so it survives the layout switch.
 - **Testing.** A pure unit test covers `OrientationMapper` (device degrees to `Surface.ROTATION_*`, including boundaries, unknown and hysteresis, and transformation rotation to quarter turns). A Dart widget test covers `PreviewGeometry.tryParse` and the rotated, letterboxed texture box with an overlay alignment check. Manual device checks cover all four orientations, with and without the system orientation lock.
+
+### Flat Editorial Visual Design
+
+This section covers requirements 2.8, 2.9 and 10.1 to 10.47 (task 9.20). It changes presentation only. Haptic patterns, state, providers, callbacks, data flow and Semantics labels do not change.
+
+**Rationale.** Caregivers and partially sighted users read the screen. Screenshots of the build showed three problems: the bottom bar labels "Calibration and Sensitivity" and "Practice Decks and Caregiver Sync" wrapped to three lines and were clipped, the share code was buried in a subtitle, and every control read as the same white rectangle with a radio-circle word ("○ Off"). A flat editorial puzzle style (near-white canvas, flat pastel tiles, dark ink, pill buttons) fixes these with short visible labels, color-coded cards and chips that always carry an icon and text, and a few read-only progress elements. The Deafblind user relies on haptics, which do not change, so the redesign adds no new haptic and removes none.
+
+**Palette tokens** (`ui/app_colors.dart`, extending `AppColorPalette`; the 17 original fields stay and 12 are added; every field is non-null in all three palettes):
+
+| Field | Light | Dark | High-Contrast |
+|---|---|---|---|
+| canvas | #F8F9FC | #0B0E14 (unchanged) | #000000 |
+| surface, surfaceElevated | #FFFFFF | #151A23 (unchanged) | #0A0A0A |
+| ink, textPrimary | #1D2226 | #F3F4F6 (unchanged) | #FFFFFF |
+| inkSecondary, textSecondary | #4A4E54 | existing secondary text | #FFFFFF |
+| inkMuted | #8C9196 | muted, disabled only | #FFFFFF with a non-color cue |
+| disabledFill, hairline | #E5E7EB | a dark neutral | #0A0A0A with a 2dp border |
+| calloutCream | #FFF4DE | a dark warm neutral | #000000 with a 2dp #FFD600 border |
+| pastelPeriwinkle (also primary) | #9299F8 | darkened, at least 4.5:1 with textPrimary | #FFD600 |
+| pastelSky (also morseDotActive) | #6AC1FA | darkened | #FFD600 |
+| pastelCyan | #35D6F7 | darkened | #FFD600 |
+| pastelMint (also alignmentLocked) | #96E08D | darkened | #FFD600 |
+| pastelLime (also alignmentNear) | #CEDB65 | darkened | #FFD600 |
+| pastelAmber (also morseDashActive, offlineBadge) | #F0CE54 | darkened | #FFD600 |
+| cloudFallbackBadge | #FFFFFF | surfaceElevated | #0A0A0A |
+| danger | #B42318 | existing | #FFFFFF |
+| borderStrong, borderSubtle | ink, hairline | existing | #FFD600 at 2dp |
+
+Dark keeps its existing colors and darkens only the pastel fields. High-Contrast keeps #FFD600 on #000000 (14.8:1 or more, requirement 2.3) and has no pastels. In Light, text on any pastel fill is `ink` (#1D2226), never white.
+
+**Type scale** (`ui/app_typography.dart`; family `PlusJakartaSans`, bundled in `pulsenav/assets/fonts/` at weights 500, 600, 700 and 800 with `OFL.txt` beside it, declared under `fonts:` in `pubspec.yaml`, listed in the README, and never fetched at runtime):
+
+| Style | Size | Weight | Notes |
+|---|---|---|---|
+| Screen title | 22 sp | 800 | letterSpacing -0.3 |
+| Hero readout (AI card text) | 32 sp | 800 | tabular figures |
+| Card title, section header | 18 sp | 700 | |
+| Body | 15 sp | 500 | height 1.35, color inkSecondary or ink |
+| Pill and badge | 14 sp | 600 | |
+| Morse strings, big numbers | monospace, tabular figures | 700 | requirement 2.12 |
+
+All sizes scale with the system font scale. At 200 percent every row wraps or scrolls and never overflows (requirement 2.24). Long labels use `Flexible` with soft wrap, not `maxLines: 1` ellipsis, except the NavigationBar labels, which are short by design.
+
+**Shapes and elevation** (`ui/app_spacing.dart`, `ui/app_theme.dart`): `elevation: 0` and `scrolledUnderElevation: 0` everywhere, no `BoxShadow`. Cards radius `radiusMd` 14 with a 1 px hairline, tiles `radiusTile` 16, form fields `radiusField` 12, Morse tiles `radiusSegment` 10, pads spaced by `keyGap` 10, all pills `StadiumBorder`. Requirement 2.13 tokens stay.
+
+**Pill contract** (one widget, `ui/widgets/pill_button.dart`, replacing the look of `TactileControl`; `TactileControl` keeps its callback, haptic call and Semantics wiring and delegates painting):
+
+| State | Fill | Border | Content | Semantics value |
+|---|---|---|---|---|
+| enabled | surface | 1.2 px ink (2dp in High-Contrast) | ink label, optional icon | existing state word, for example "Ready" |
+| selected, on | pastelPeriwinkle | 1.5 px ink | leading check icon, ink label | "Active", "On" or "Playing" |
+| disabled | disabledFill | none | inkMuted label | "Disabled" or "Off" |
+
+Minimum height 56dp, 72dp for primary edge-anchored actions (the 44 to 48 px of the old skill draft is rejected: it breaks requirement 2.7). The state word that used to be drawn as "○ Off / ○ Ready / ✓ Active" now lives in the Semantics value, and the non-color cues are the check icon, the border weight and the fill, so TalkBack still announces "Active", "Off", "Ready" or "Playing".
+
+**Chip mapping** (`ui/chip_style.dart`, pure, no Flutter imports, no Color): `chipStyleFor(route, confidence, lowConfidence)` returns a `ReaderChips { routeChip, confidenceChip?, showLowConfidenceCallout }`. A `ChipStyle` is `{ fill: ChipFill, borderWidth, icon: ChipIcon, label, semanticsLabel }`. Widgets map `ChipFill` to a palette field.
+
+| Input | Chip | ChipFill | Icon | Label |
+|---|---|---|---|---|
+| route onDevice | route | mint | phone | ON-DEVICE |
+| route inCloud | route | whiteOutlined | cloud | CLOUD |
+| route deepVerifyCloud | route | periwinkle | hourglass | DEEP VERIFY |
+| route deterministicFallback | route | amber | offline | OFFLINE FALLBACK |
+| confidence 0.80 to 1.0 | confidence | mint | check | for example 85% |
+| confidence 0.30 to 0.79 | confidence | whiteOutlined | info | for example 62% |
+| confidence below 0.30, or lowConfidence | none; callout "Could not read. Try Deep Verify" | cream with amber 1.5 px border | warning | the callout text |
+
+Confidence is clamped to 0..1 and a NaN counts as 0. The function is total: every route value, every double and both flags return a value with a non-empty label and an icon. The status pills on the camera card (OFFLINE, ON-DEVICE, CLOUD, DEEP VERIFY, SPELL, SMART GLANCE) reuse `ChipStyle`.
+
+**Pure helpers.** `core/progress_segments.dart`: `progressSegments(int total, int currentIndex)` returns `List<SegmentState>` (done, current, upcoming); an index equal to `total` means every segment done (the completion state); `total < 1` returns an empty list and an index is clamped to `0..total`. `core/week_track.dart`: `WeekTrack.practicedDays(Iterable<DateTime> attemptTimes, DateTime now)` returns a `List<bool>` of seven (Monday first). The week is the local calendar week (Monday 00:00 to Sunday 24:00 in local time) that contains `now`; each timestamp is converted with `toLocal()` and counted by its local weekday. This is not the "past 7 days" window of the weekly summary (requirement 9.13), so the stats row uses the summary as it is and the Week_Track uses the calendar week. Plural helper `ui/plural.dart`: `promptCountLabel(n)` gives "1 prompt" and "8 prompts".
+
+**Per-screen layout notes** (every callback, provider, Semantics label and haptic call stays):
+
+- **Shell (`primary_navigation_shell.dart`).** `NavigationDestination` labels Reader, Drill, Tune, Decks (one line, `labelBehavior: alwaysShow`); each destination wrapped in `Semantics(label: <full name>)`; indicator pastelPeriwinkle with ink icon and label; bar at least 72dp; Activity-Start haptics unchanged. App bar titles use the short names, and the full name is the header Semantics label.
+- **Live Reader.** Camera card radius 14 with a hairline. Mode selector: two-segment pill group "Spell | Smart Glance" (selected segment periwinkle plus check, mapped to the existing `ReaderState.mode`). Smart Glance and Deep Verify are full-width pills of at least 72dp; Deep Verify keeps hourglass and running state. A hint line "Volume Up: Smart Glance · Volume Down: Deep Verify" sits under them. It keeps the volume-key wiring of task 9.18 untouched. AI Distillation Card: white card, hero text, category chip (icon plus text), Morse preview in monospace, route and confidence chips from `chipStyleFor`, Replay pill of at least 72dp, cream callout with a 1.5 px amber border for low confidence. Routing Inspector: key-value rows with hairlines and a pill expander.
+- **Learn Morse Drill.** Progress_Track above the prompt (done mint, current amber with a 1.5 px ink ring, upcoming disabledFill, Semantics "Prompt 2 of 6"). Block-path row "Block 1 of 9" with the block letters as small pastel tiles. Entered Morse as periwinkle tiles (radius 10, filled circle for a dot, bar for a dash) inside a 1.5 px ink outer ring, with a placeholder tile when empty. Pills for Play Suffix Only and End session. Keypad: the three full-height columns, hit areas and semantics stay; pads radius 16 with 10dp gaps (DOT sky, SUBMIT and SPACE surface with a 1.5 px ink border, DASH amber) and a 2dp ink pressed ring. "Block complete" card (headline, accuracy as a big number, mint "Next block" or "Practice again" pill) restyles the existing completion state, using only data the session already holds.
+- **Practice Decks and Caregiver Sync.** Stats row (Attempts, Accuracy %, Avg ms, Trend) from the weekly summary the screen already computes, then the Week_Track (practiced amber with check, other days disabledFill). Deck cards by source (caregiver periwinkle, alternating amber for adjacent caregiver cards; Quickstart sky; sentence mint), prompt count in a white badge with a 1.2 px ink border, Edit as a white pill. Share code ticket: code in large tabular letters in a calloutCream inner card inside a 1.5 px ink ring (radius 16, 4dp gap), and a "Copy code" pill that calls `Clipboard.setData`, emits the existing tactile confirmation and announces "Code copied" through a live region. Outlined fields (1.2 px ink, radius 12, label above), full-width Save deck and Publish pills, cream import banner with an icon. The duplicate "Deck 01" seen in a screenshot is an open issue: task 9.20 investigates (a duplicate import by shareCode, a duplicate document id, or the list builder showing both `practice_decks` and the adaptive deck) and dedupes the display or the import, with no other data change.
+- **Calibration.** Sections as white cards; sliders with an ink track, a periwinkle active track and a 28dp thumb with an ink border; the value as a big tabular number with its unit; the debug Inference_Mode override as a pill selector.
+- **Onboarding and initialization.** The same tokens, type scale and pills.
+
+#### Morse Cheat Sheet
+
+Requirements 10.38 to 10.47. A reference screen for the Learn Morse Drill tab.
+
+- **Layout.** The Learn_Morse_Screen shows a "Cheat sheet" Pill_Control (56dp or more) that pushes `screens/morse_cheat_sheet_screen.dart` as a route with a back control. The Activity-Start haptics are not replayed on push or pop. A search field sits at the top. Below it are three sections in order: Letters (A to Z), Numbers (0 to 9), Symbols (. , ? / - and any other symbol the codec supports), each with a section header and a grid. The grid has 3 columns below 600dp and 6 columns at 600dp or wider. At 200 percent font scale the tiles grow in height and the grid may drop to 2 columns, so nothing overflows. An empty filter result shows "No match" in place of the grid.
+- **Tile.** Flat editorial tile (radius radiusTile, 1.2 px ink border): Letters pastelPeriwinkle, Numbers pastelSky, Symbols pastelAmber, ink text. It shows the character large, the pattern as dot and dash glyph tiles (the glyphs of the entered-Morse row), and the text pattern in the monospace family. A symbol tile also shows its name.
+- **Data source.** `core/morse_cheat_sheet.dart` is pure. `MorseCheatSheet.entries()` reads the supported characters from the `MorseCodec` table (no second hard-coded table) and returns `CheatSheetEntry { char, section, name, pattern }`, where `pattern` is `MorseCodec.toMorseString(char)`. `section` comes from the character class (letter, digit, other). `symbolName(char)` returns the display name for a symbol (period, comma, question mark, slash, hyphen) and falls back to the character itself for any other supported symbol, so a codec addition still appears. `filter(query)` trims the query, lower-cases it, and keeps the entries whose lower-cased character or name contains it; an empty query returns all entries.
+- **Haptic behavior.** Tapping a tile calls the existing AI_Reader_Provider pulse path with the character and the effective `morseUnitMs` and gap multipliers that the drills use (the same resolver, so a Calibration change applies), and plays the standard tactile confirmation. Tapping while playing stops playback, as in criterion 7.17. `dispose` and leaving the route stop playback. There is no AI call, no Firestore write and no drill attempt. During a drill session the screen is a pushed route above the session, so the session state, the prompt index and the answer are untouched and opening it does not count as an answer.
+- **Semantics.** Each tile reads the character, the name for a symbol, and the pattern in words: "A, dot dash" and "Question mark, dot dot dash dash dot dot". Dot and dash glyphs and the text pattern are excluded from the semantics tree so TalkBack reads the label once. The search field is labeled "Search characters".
+- **Tests.** Property 44 in `test/core/morse_cheat_sheet_test.dart` (kiri_check, `maxExamples` at least 100, for the filter over random queries). Widget tests in `test/screens/morse_cheat_sheet_screen_test.dart` with a fake `NativeBridgeService`: opens from the Drill tab; every codec character is present; the Semantics label format; a tap calls pulse with the effective timing; a tap during playback stops it; popping the route stops it; no overflow at 360dp width and at 200 percent font scale.
+
+**Gamification limits.** Presentation only. No new persisted field, no new provider beyond read-only derivations (the stats row, the Week_Track and the Progress_Track are computed from state and local `drill_attempts` that already exist), no sound, no animation over 300 ms, and `MediaQuery.disableAnimations` turns off every non-essential animation (segment fill, check pop).
+
+**Accessibility mapping.**
+
+| Requirement | How the redesign keeps it |
+|---|---|
+| 2.3 | High-Contrast keeps #FFD600 on #000000 and 2dp borders and has no pastels. |
+| 2.7 | `PillButton` minimum height 56dp (72dp for primary actions), full Semantics label, state word in the Semantics value, check icon and border weight as non-color cues. |
+| 2.21, 2.30, 2.33 | The live regions of the AI card and the "Code copied" announcement stay as live regions. |
+| 2.24 | Contrast test over every declared pair; 200 percent font scale widget tests on each redesigned screen. |
+| 2.25 | NavigationBar at least 72dp, four destinations, full names as Semantics labels, logical focus order, Activity-Start haptics unchanged. |
+
+**Testing.** Properties 40 to 43 (and Property 44 for the cheat sheet, see "Morse Cheat Sheet") (kiri_check, `maxExamples` at least 100): `test/ui/palette_contrast_test.dart`, `test/ui/chip_style_test.dart`, `test/core/progress_segments_test.dart`, `test/core/week_track_test.dart`. Widget tests: the four NavigationBar labels render on one line at 360dp width and 200 percent font scale and the Semantics labels are the full names; each pill state exposes its state word in Semantics; the AI card shows the right chips for a mint, an outlined and a low-confidence result; the keypad columns keep full height and a hit area of at least 56dp; "Copy code" writes the code to a fake clipboard (`SystemChannels.platform` mock for `Clipboard.setData`), plays the tactile confirmation and announces "Code copied"; reduced motion disables the animations; the plural helper gives "1 prompt" and "8 prompts". Golden tests for Light, Dark and High-Contrast are optional. Device check: screenshots of Reader, Drill, Tune and Decks in all three palettes, no overflow at 200 percent font scale, and TalkBack reading the full destination names.
 
 ## Hybrid Routing
 
@@ -299,7 +583,7 @@ Neither object imports Android or Firebase classes, so JVM property tests cover 
 enum class InferenceModeName { PREFER_ON_DEVICE, ONLY_ON_DEVICE, PREFER_IN_CLOUD, ONLY_IN_CLOUD }
 enum class OnDeviceStatus { AVAILABLE, DOWNLOADABLE, DOWNLOADING, UNAVAILABLE }
 enum class Route { OnDevice, InCloud, DeepVerifyCloud, DeterministicFallback }
-enum class EscalationReason { None, LowConfidence, Handwriting, DeepVerify, OnDeviceError, QuotaExceeded, Offline }
+enum class EscalationReason { None, LowConfidence, Handwriting, DeepVerify, OnDeviceError, QuotaExceeded, Offline, Unverified }
 
 sealed interface Preflight {
     object Proceed : Preflight
@@ -347,7 +631,7 @@ EventChannel event (type `"route"`, on the same channel as `"frame"` and `"model
 | `onDeviceStatus` | `AVAILABLE`, `DOWNLOADABLE`, `DOWNLOADING`, `UNAVAILABLE` at request time |
 | `actualRoute` | `onDevice`, `inCloud`, `deepVerifyCloud`, `deterministicFallback` |
 | `cloudModel` | String up to 100 characters. The cloud model configured for this request (`deep_verify_model` for Deep Verify). Shown for context even when the route was `onDevice`. |
-| `escalationReason` | `none`, `lowConfidence`, `handwriting`, `deepVerify`, `onDeviceError`, `quotaExceeded`, `offline` |
+| `escalationReason` | `none`, `lowConfidence`, `handwriting`, `deepVerify`, `onDeviceError`, `quotaExceeded`, `offline`, `unverified` |
 | `latencyMs` | int, 0 or greater |
 | `appCheckProvider` | `debug`, `playIntegrity` |
 | `aiBackend` | `googleAI`, `vertexAI` (the resolved `BuildConfig.AI_BACKEND`) |
@@ -374,7 +658,7 @@ class RouteEvent {
 }
 ```
 
-The Dart enums mirror the Kotlin ones: `RouteKind { onDevice, inCloud, deepVerifyCloud, deterministicFallback }` and `EscalationReason { none, lowConfidence, handwriting, deepVerify, onDeviceError, quotaExceeded, offline }`.
+The Dart enums mirror the Kotlin ones: `RouteKind { onDevice, inCloud, deepVerifyCloud, deterministicFallback }` and `EscalationReason { none, lowConfidence, handwriting, deepVerify, onDeviceError, quotaExceeded, offline, unverified }`.
 
 `tryParse` never defaults a field. Unknown enum strings, wrong types, a negative `latencyMs` or a missing key give `null`, and the stream drops the event the same way it drops a bad `TelemetryFrame`. `tryParse(toJson(e)) == e` for every valid event.
 
@@ -545,7 +829,7 @@ class RemoteConfigResolver {
   /// Debug override if set, otherwise effectiveInferenceMode(rc). Pure, never persists anything.
   static String resolveInferenceMode(AppRemoteConfig rc, {String? override});
   static int effectiveMorseUnitMs(AppRemoteConfig rc, TactilePreferences? prefs); // prefs wins, then clamp >= minPerceptible
-  static double effectiveInterLetterGap(AppRemoteConfig rc, TactilePreferences? prefs);
+  static double effectiveInterLetterGap(AppRemoteConfig rc, TactilePreferences? prefs); // prefs value, else 6.0
 }
 
 class DeckValidator {
@@ -605,16 +889,18 @@ class NativeBridgeService {
     String? inferenceModeOverride,           // debug only; null or one of the 4 Inference_Mode names
   });
   Future<void> setReadingMode(String mode);  // 'spell' | 'glance'
-  Future<void> setVolumeKeysActive(bool active); // true while Live Reader or Calibration is active
+  Future<void> setVolumeKeysActive(bool active); // true only while Live Reader is active
+  Future<void> setKeepScreenOn(bool on);         // true while Live Reader is active (FLAG_KEEP_SCREEN_ON)
+  Stream<VolumeKeyEvent> get volumeKeyEvents;    // {"type":"volumeKey","direction","repeatCount"?,"otherKeyDown"?}; malformed dropped
   Stream<TelemetryFrame> get telemetry;      // malformed events dropped
   Stream<OnDeviceModelEvent> get modelEvents;
   Stream<RouteEvent> get routeEvents;        // valid "route" events only
 }
 ```
 
-Command surface. The MethodChannel carries exactly the commands in requirements 1.7 to 1.11: `startCameraPipeline`, `stopCameraPipeline`, `pulseMorse`, `pulseRawWaveform`, `pulseAlignmentTick`, `stopHaptics`, `runSmartGlance`, `setReadingMode` and `setVolumeKeysActive`. Flutter calls `setVolumeKeysActive(true)` when Live Reader or Calibration becomes active and `setVolumeKeysActive(false)` when it becomes inactive, and Kotlin stores the value in `volumeKeysActive`. There is no separate AI configuration command. Flutter passes the resolved Remote Config values on each `runSmartGlance` call: `useCloudFallback` carries `enable_cloud_fallback`, `maxWords` carries `max_distilled_words`, `deepVerify` selects the Deep Verify path (default false), and the optional `cloudModel` and `inferenceMode` carry the model name and the resolved `ai_inference_mode`. When `deepVerify` is true, Flutter puts the resolved `deep_verify_model` in `cloudModel`, and Kotlin uses `PREFER_IN_CLOUD` regardless of `inferenceMode`. Because Flutter resolves them per request, a Remote Config change applies to the next request (requirement 5.5) with no extra message. When `cloudModel` is absent, Kotlin uses its compiled default for the path (`gemini-3.8-flash`, or `gemini-4-hydrogen` for Deep Verify), and when `inferenceMode` is absent it uses `PREFER_ON_DEVICE`. The SDK's routing picks on-device or cloud for each request, so no separate command is needed to choose a route.
+Command surface. The MethodChannel carries exactly the commands in requirements 1.7 to 1.11: `startCameraPipeline`, `stopCameraPipeline`, `pulseMorse`, `pulseRawWaveform`, `pulseAlignmentTick`, `stopHaptics`, `runSmartGlance`, `setReadingMode`, `setVolumeKeysActive` and `setKeepScreenOn` (requirements 1.7 to 1.12 and 1.27). Flutter calls `setVolumeKeysActive(true)` and `setKeepScreenOn(true)` only when Live Reader becomes active, and `false` for both when it becomes inactive (Calibration no longer activates the volume keys). Kotlin stores the first value in `volumeKeysActive` and applies the second as `FLAG_KEEP_SCREEN_ON`. There is no separate AI configuration command. Flutter passes the resolved Remote Config values on each `runSmartGlance` call: `useCloudFallback` carries `enable_cloud_fallback`, `maxWords` carries `max_distilled_words`, `deepVerify` selects the Deep Verify path (default false), and the optional `cloudModel` and `inferenceMode` carry the model name and the resolved `ai_inference_mode`. When `deepVerify` is true, Flutter puts the resolved `deep_verify_model` in `cloudModel`, and Kotlin uses `PREFER_IN_CLOUD` regardless of `inferenceMode`. Because Flutter resolves them per request, a Remote Config change applies to the next request (requirement 5.5) with no extra message. When `cloudModel` is absent, Kotlin uses its compiled default for the path (`gemini-3.8-flash`, or `gemini-4-hydrogen` for Deep Verify), and when `inferenceMode` is absent it uses `PREFER_ON_DEVICE`. The SDK's routing picks on-device or cloud for each request, so no separate command is needed to choose a route.
 
-The telemetry EventChannel carries three event types, distinguished by a `type` key: `"frame"` (a TelemetryFrame), `"model"` (on-device model state: `checkStatus` result and download states `DownloadStarted`, `DownloadInProgress`, `DownloadCompleted`, `DownloadFailed`) and `"route"` (a RouteEvent, see Hybrid Routing). `TelemetryFrame.tryParse` only accepts `type == "frame"` events and returns `null` for anything else. `RouteEvent.tryParse` does the same for `"route"`.
+The channel also carries `"volumeKey"` events (`{"type":"volumeKey","direction":"up"|"down","repeatCount":int?,"otherKeyDown":bool?}`, requirements 1.25 and 1.26), which `VolumeKeyEvent.tryParse` parses strictly and `TelemetryFrame.tryParse` ignores. The telemetry EventChannel carries three other event types, distinguished by a `type` key: `"frame"` (a TelemetryFrame), `"model"` (on-device model state: `checkStatus` result and download states `DownloadStarted`, `DownloadInProgress`, `DownloadCompleted`, `DownloadFailed`) and `"route"` (a RouteEvent, see Hybrid Routing). `TelemetryFrame.tryParse` only accepts `type == "frame"` events and returns `null` for anything else. `RouteEvent.tryParse` does the same for `"route"`.
 
 ```dart
 // datamodels/telemetry_frame.dart
@@ -744,7 +1030,7 @@ The widget reads `routingInspectorProvider`, `remoteConfigProvider` and `inferen
 
 ### Dart: Deep Verify Controls and Status
 
-Deep Verify (requirements 6.21 and 7.14) has two triggers in `Live_Reader_Screen` while Smart_Glance_Mode is active:
+Deep Verify (requirements 6.21 and 7.14) has two on-screen triggers in `Live_Reader_Screen` while Smart_Glance_Mode is active, kept for caregivers. A third trigger, Volume Down (requirement 7.27), works in Spell and Smart Glance mode alike and goes through the same `triggerDeepVerify()`:
 
 - **Button.** An edge-anchored `Deep Verify` button, at least 72dp high (`edgeActionHeight`) and at least 56dp wide, with a `Semantics` label such as "Deep Verify, read the whole page with the stronger model". It shows an icon and a text label, so the state does not rely on color.
 - **Gesture.** A two-finger long press of 800 ms anywhere on the reader surface.
@@ -802,22 +1088,25 @@ class MainActivity : FlutterActivity() {
         bridge = PulseNavBridge(this, engine.dartExecutor.binaryMessenger)
     }
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
-        if (bridge.handleVolumeKey(keyCode)) true else super.onKeyDown(keyCode, event)
+        if (bridge.handleVolumeKey(keyCode, event)) true else super.onKeyDown(keyCode, event)
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
+        if (bridge.handleVolumeKey(keyCode, event)) true else super.onKeyUp(keyCode, event)
     override fun onPause()  { bridge.shutdownHardware(); super.onPause() }   // vibrator.cancel(), unbind CameraX
-    override fun onDestroy() { bridge.shutdownHardware(); super.onDestroy() }
+    override fun onDestroy() { bridge.setKeepScreenOn(false); bridge.shutdownHardware(); super.onDestroy() }
 }
 ```
 
-Volume keys are consumed only when `bridge.volumeKeysActive` is true (set by Flutter when Live Reader or Calibration is the active screen). Unit changes use `MorseUnit.step(current, delta)` (Property 23). At a bound, the value stays and a single tick is vibrated.
+Volume keys are consumed only when `bridge.volumeKeysActive` is true, and only Live Reader sets it (requirements 1.5, 1.6, 1.11). On key-down the bridge emits `{"type":"volumeKey","direction":"up"|"down","repeatCount":n,"otherKeyDown":b}` with no unit value; key-up is consumed without an event. What a press does is decided in Dart (Property 37), not in Kotlin. See "Deafblind Solo Controls" in the Architecture section.
 
 ```kotlin
 // bridge/PulseNavBridge.kt
 class PulseNavBridge(activity: ComponentActivity, messenger: BinaryMessenger) {
-    fun handleVolumeKey(keyCode: Int): Boolean
+    fun handleVolumeKey(keyCode: Int, event: KeyEvent): Boolean   // true = consumed (only while volumeKeysActive)
+    fun setKeepScreenOn(on: Boolean)                               // FLAG_KEEP_SCREEN_ON on the main thread
     fun shutdownHardware()
     val volumeKeysActive: Boolean
     // MethodChannel handler: startCameraPipeline, stopCameraPipeline, pulseMorse, pulseRawWaveform,
-    // pulseAlignmentTick, stopHaptics, runSmartGlance, setReadingMode, setVolumeKeysActive
+    // pulseAlignmentTick, stopHaptics, runSmartGlance, setReadingMode, setVolumeKeysActive, setKeepScreenOn
     // EventChannel stream handler: emits {"type":"frame",...} and {"type":"model",...}
 }
 
@@ -828,6 +1117,7 @@ object ArgValidator {
     fun setReadingMode(raw: Map<*, *>?): Result        // "spell" | "glance"
     fun runSmartGlance(raw: Map<*, *>?): Result        // useCloudFallback (bool), maxWords (int), optional deepVerify (bool, absent means false), optional cloudModel (String), inferenceMode and inferenceModeOverride: absent, null or one of the 4 mode names
     fun setVolumeKeysActive(raw: Map<*, *>?): Result   // active (bool)
+    fun setKeepScreenOn(raw: Map<*, *>?): Result       // on (bool)
 }
 ```
 
@@ -895,7 +1185,8 @@ enum class InferenceSource { OnDevice, InCloud, DeepVerifyCloud, DeterministicFa
 data class ExtractionResult(val distilledText: String, val category: String, val confidence: Double,
                             val inferenceSource: InferenceSource, val modelId: String, val latencyMs: Long,
                             val inferenceMode: InferenceModeName, val onDeviceStatus: OnDeviceStatus,
-                            val escalationReason: EscalationReason)
+                            val escalationReason: EscalationReason,
+                            val verifiedByOcr: Boolean = true)   // false only for an Unverified_Escalation result (requirement 6.72)
 data class ExtractorOptions(val maxWords: Int, val cloudFallbackEnabled: Boolean, val cloudModel: String,
                             val inferenceMode: InferenceModeName, val deepVerify: Boolean = false)
 // deepVerify == true: cloudModel holds deep_verify_model and inferenceMode is PREFER_IN_CLOUD.
@@ -1029,9 +1320,9 @@ classDiagram
       DateTime lastActiveAt
     }
     class TactilePreferences {
-      int morseUnitMs = 80  (60..250)
+      int morseUnitMs = 250  (60..250)  // was 80; new users only, stored values are never changed
       double intraCharGapMultiplier = 1.0
-      double interLetterGapMultiplier = 3.0  (3.0..6.0)
+      double interLetterGapMultiplier = 6.0  (3.0..6.0)  // was 3.0; new users only
       double wordGapMultiplier = 7.0  (7.0..10.0)
       int dotAmplitude = 220  (100..255)
       int dashAmplitude = 255  (120..255)
@@ -1091,7 +1382,7 @@ classDiagram
 Design notes on the models:
 
 - `ScanSessionRecord` composes a `TactileReadResult` (the fields in requirement 3.11 are identical) and adds nothing else. It is a separate class so the session log schema can evolve.
-- `inferenceSource` is an enum with `onDevice`, `inCloud`, `deepVerifyCloud` and `deterministicFallback`. `escalationReason` is an enum with `none`, `lowConfidence`, `handwriting`, `deepVerify`, `onDeviceError`, `quotaExceeded` and `offline`. `modelId` holds `gemini-4-hydrogen` (the configured `deep_verify_model`) for a `deepVerifyCloud` result.
+- `inferenceSource` is an enum with `onDevice`, `inCloud`, `deepVerifyCloud` and `deterministicFallback`. `escalationReason` is an enum with `none`, `lowConfidence`, `handwriting`, `deepVerify`, `onDeviceError`, `quotaExceeded`, `offline` and `unverified`. `modelId` holds `gemini-4-hydrogen` (the configured `deep_verify_model`) for a `deepVerifyCloud` result.
 - `inferenceMode` (default `PREFER_ON_DEVICE`), `onDeviceStatus` (default `UNAVAILABLE`) and `escalationReason` (default `none`) are enums stored by name. The tolerant `fromJson` uses `readEnum` with those defaults. They are copied from the Kotlin `ExtractionResult` map returned by `runSmartGlance`, and the same values appear in the matching `RouteEvent`.
 - `RouteEvent` is a Datamodel in `datamodels/route_event.dart`. It is not stored in Firestore. Its parser is strict (`tryParse`), unlike the other Datamodels.
 - `distilledText` is uppercased and cut to 3 words on parse. `MorseLearningProfile.confusionMatrix` drops zero or negative counts on parse. `LetterMastery.correct` is clamped to `0..attempts`.
@@ -1179,7 +1470,7 @@ Per-key rules in `AppRemoteConfig.fromRemote`:
 
 | Key | Type | Default | Accept only |
 |---|---|---|---|
-| `morse_unit_ms` | int | 80 | any int; effective value clamped to `>= morse_min_perceptible_ms` and `<= 250` when used |
+| `morse_unit_ms` | int | 250 | any int; effective value clamped to `>= morse_min_perceptible_ms` and `<= 250` when used |
 | `morse_min_perceptible_ms` | int | 60 | int in 1..250, else 60 |
 | `enable_cloud_fallback` | bool | true | bool |
 | `max_distilled_words` | int | 2 | 1..3, else 2 |
@@ -1197,7 +1488,7 @@ Precedence for effective values: `TactilePreferences` value if it exists, otherw
 
 | Key | Template value |
 |---|---|
-| `morse_unit_ms` | `80` |
+| `morse_unit_ms` | `250` |
 | `morse_min_perceptible_ms` | `60` |
 | `enable_cloud_fallback` | `true` |
 | `max_distilled_words` | `2` |
@@ -1373,15 +1664,15 @@ Reflection results from the prework:
 
 **Validates: Requirements 6.28**
 
-### Property 23: Volume key unit stepping
+### Property 23: Volume key unit stepping (retired)
 
-*For any* current `morseUnitMs` in 60..250 and any step of +10 or -10, `MorseUnit.step` returns a value in 60..250. It returns `current + step` when that value is in range and `current` otherwise.
+Retired by task 9.18. Volume keys no longer change `morseUnitMs`, so `MorseUnit.step` and its property test are removed (requirements 1.5 and 1.6 were rewritten). The number stays unused so that Properties 24 to 39 keep their numbers. Property 37 covers the volume key press decision.
 
 **Validates: Requirements 1.5, 1.6**
 
 ### Property 24: Command argument validation
 
-*For any* argument map for `pulseMorse`, `pulseRawWaveform`, `setReadingMode`, `runSmartGlance` or `setVolumeKeysActive`, `ArgValidator` returns `Invalid` if a parameter is missing, has the wrong type, has a mode other than `spell`/`glance`, has `timings` and `amplitudes` of unequal length, has a `deepVerify` or `setVolumeKeysActive` `active` value that is present, non-null and not a bool, or has an `inferenceMode` or `inferenceModeOverride` that is present, non-null and not one of the four Inference_Mode names. It returns `Ok` otherwise (an absent `deepVerify` means false). A rejected call causes no vibration and no mode change.
+*For any* argument map for `pulseMorse`, `pulseRawWaveform`, `setReadingMode`, `runSmartGlance`, `setVolumeKeysActive` or `setKeepScreenOn`, `ArgValidator` returns `Invalid` if a parameter is missing, has the wrong type, has a mode other than `spell`/`glance`, has `timings` and `amplitudes` of unequal length, has a `deepVerify` or `setVolumeKeysActive` `active` value that is present, non-null and not a bool, or has an `inferenceMode` or `inferenceModeOverride` that is present, non-null and not one of the four Inference_Mode names. It returns `Ok` otherwise (an absent `deepVerify` means false). A rejected call causes no vibration and no mode change.
 
 **Validates: Requirements 1.12**
 
@@ -1445,6 +1736,66 @@ Reflection results from the prework:
 
 **Validates: Requirements 6.56, 6.57, 6.58**
 
+### Property 35: OCR evidence and grounding
+
+*For any* list of OCR tokens, `OcrEvidence.classify` returns EMPTY when no token has text, STRONG exactly when the token count with at least one letter or digit is at least `MIN_WORDS` and the mean confidence of those tokens is at least `MIN_MEAN_CONF`, and WEAK otherwise. *For any* OCR text, a distilled text built from one or more of its words (after the same normalization) is grounded, and appending a word that is not a substring of the normalized OCR text makes it ungrounded. *For any* OCR text, the distilled texts UNKNOWN, BLANK and NO TEXT, in any case, are never grounded.
+
+**Validates: Requirements 6.61, 6.62, 6.63, 6.64**
+
+### Property 36: Smart Glance gate decision
+
+*For any* evidence value, grounding flag and Deep Verify availability flag, `SmartGlanceGate.decide` returns Deliver exactly when the evidence is STRONG and the result is grounded, returns EscalateDeepVerify when it does not return Deliver and Deep Verify is available, and returns Hint otherwise.
+
+**Validates: Requirements 6.65, 6.66, 6.68**
+
+### Property 37: Volume key press decision
+
+*For any* direction, any `repeatCount` of 0 or greater, and any values of `otherKeyDown`, `playing` and `busy`, `VolumeKeyAction.decide` returns Ignore when `repeatCount` is greater than 0; otherwise Ignore when `otherKeyDown` is true; otherwise StopPlayback when `playing` is true; otherwise Busy when `busy` is true; otherwise SmartGlance for direction up and DeepVerify for direction down. The result is the same for the same inputs, and it never returns SmartGlance or DeepVerify when any of `repeatCount > 0`, `otherKeyDown`, `playing` or `busy` holds.
+
+**Validates: Requirements 7.26, 7.27, 7.28, 7.29, 7.30**
+
+### Property 38: New haptic builders are exact and distinct
+
+*For any* call, `pressConfirm()` returns timings [40] and amplitudes [255], `busyBuzz()` returns [150] and [150], and `readyPattern()` returns [60, 80, 250] and [180, 0, 255], and a second call returns an equal value. *For any* pair taken from these three patterns together with every `activityStart(1..4)`, `resetSwipeBuzz()`, the error pattern, every `categoryPrefix` that has a pattern, `tryDeepVerifyHint()`, `uncertainPrefix()`, the alignment tick (20 ms at 60) and the lock snap (50 ms at 160), the two patterns are distinct: they differ in pulse count, or in some pulse or gap duration by at least 10 ms, or in some amplitude by at least 40.
+
+**Validates: Requirements 2.35, 2.36, 2.37, 2.38, 2.39**
+
+### Property 39: Playback gate delay
+
+*For any* `pressAt`, any `resultAt` and any `minGapMs` of 0 or greater, `PlaybackGate.delayBeforePlayback` returns a Duration that is never negative; it returns zero when `resultAt - pressAt >= minGapMs`; otherwise it returns `minGapMs - (resultAt - pressAt)`, so that `resultAt` plus the returned delay is never earlier than `pressAt` plus `minGapMs`. With the default `minGapMs` of 500, a result that arrives 0 ms after the press waits 500 ms, one that arrives 200 ms after waits 300 ms, and one that arrives 500 ms or more after waits 0 ms.
+
+**Validates: Requirements 7.35**
+
+### Property 40: Declared color pairs meet their contrast minimum
+
+*For any* palette in {Light, Dark, High-Contrast} and any declared text/fill pair of that palette (ink on each pastel field, inkSecondary on canvas and surface, textPrimary on canvas and surface, primary on canvas in High-Contrast, and the Dark equivalents), the WCAG contrast ratio is at least 4.5:1, and at least 14.8:1 for #FFD600 on #000000. The inkMuted on disabledFill pair is excluded only for a control that also has a non-color disabled cue, and every field of `AppColorPalette` is non-null in every palette.
+
+**Validates: Requirements 2.3, 2.8, 2.9, 2.24, 10.3, 10.4, 10.5**
+
+### Property 41: Chip style mapping is total and never color-only
+
+*For any* route value, any double confidence (including NaN and values outside 0 to 1) and any lowConfidence flag, `chipStyleFor` returns a value without throwing; every chip in it has a non-empty label and an icon identifier; the route chip is mint for ON-DEVICE, whiteOutlined for CLOUD, periwinkle for DEEP VERIFY and amber for OFFLINE FALLBACK; the confidence chip is mint at 0.80 or more and whiteOutlined from 0.30 to below 0.80; and when lowConfidence is true or the clamped confidence is below 0.30 there is no confidence chip and `showLowConfidenceCallout` is true.
+
+**Validates: Requirements 10.16, 10.17**
+
+### Property 42: Progress segments partition the block
+
+*For any* block size n of 1 or more and any index i from 0 to n-1, `progressSegments(n, i)` returns n segments in which the first i are done, the next one is current and the last n-1-i are upcoming, so the count of each state is exactly i, 1 and n-1-i.
+
+**Validates: Requirements 10.19, 10.20**
+
+### Property 43: Week track equals the distinct local weekdays of the current week
+
+*For any* list of attempt timestamps and any current time, `WeekTrack.practicedDays` marks a weekday as practiced if and only if at least one timestamp, converted to local time, falls in the local calendar week (Monday to Sunday) that contains the current time and has that weekday; timestamps outside that week change nothing, and the same inputs give the same result.
+
+**Validates: Requirements 10.25, 10.26**
+
+### Property 44: Cheat sheet entries equal the codec table
+
+*For any* query string, `MorseCheatSheet.entries()` contains exactly the characters supported by `MorseCodec`, each exactly once; the pattern of each entry equals `MorseCodec.toMorseString` of its character; the sections appear in the order Letters, Numbers, Symbols; and `MorseCheatSheet.filter(query)` returns exactly the entries whose character or symbol name contains the query, ignoring case, in the original order.
+
+**Validates: Requirements 10.39, 10.40, 10.44, 10.47**
+
 ## Error Handling
 
 | Area | Failure | Behavior |
@@ -1452,6 +1803,10 @@ Reflection results from the prework:
 | Channel bind (R1.2) | `bindChannels()` throws | `appStartupProvider` stays in `StartupState.bridgeUnavailable`. The initialization screen shows an on-screen message and Flutter plays an error pattern with `HapticFeedback` (the native bridge is not available for vibration). The camera route is not pushed. |
 | Camera | Permission denied, camera busy | Kotlin completes `startCameraPipeline` with `false` within 5 s (a watchdog timer) and unbinds all use cases. |
 | Invalid command args | Missing or mistyped argument | `PlatformException(code: 'invalid_arguments')`. No state change. |
+| Volume key | Repeat while held, both keys down, press during playback, press during a running request | `VolumeKeyAction.decide` returns Ignore, Ignore, StopPlayback (`stopHaptics()` within 50 ms, no request) and Busy (`busyBuzz()` once, no request) respectively (requirements 7.28 to 7.30). |
+| Volume key event | Malformed `volumeKey` event | Dropped in `VolumeKeyEvent.tryParse` (requirement 1.26). No haptic, no request. |
+| Haptic hardware | Press confirmation, busy buzz or ready pattern when `hasVibrator()` is false | No-op as for any waveform. The press still starts its request, and the UI shows the busy state (requirement 2.20). |
+| Keep screen on | `setKeepScreenOn` with a missing or non-bool `on` | `invalid_arguments`, no flag change. The flag is cleared in `onDestroy`. |
 | Telemetry | Malformed event | Dropped in `tryParse`. One debug log line, with a rate limit so a bad stream cannot flood logs. |
 | Lifecycle | `onPause`/`onDestroy` | `vibrator.cancel()` and unbind within 200 ms. In-flight inference coroutines are cancelled. |
 | No vibrator | `hasVibrator()` is false | `TactileReaderHaptics` becomes a no-op. The UI shows a visible state change within 100 ms (R2.20). |
@@ -1474,6 +1829,8 @@ Reflection results from the prework:
 | AI backend | `aiBackend` value other than `googleAI` or `vertexAI` (including empty) | Build and runtime use `googleAI`. One debug-level `PulseNavHybrid` Logcat line names the rejected value. No error reaches Flutter. |
 | Smart Glance crop | `FingerOcrAnalyzer` has no upright frame yet, or request-time OCR throws or finds no text | The request still goes out with the best available Bitmap (the full upright frame when it exists) and an empty OCR text, and `DeterministicFallback` has no tokens, so the result is `UNKNOWN` with confidence 0, which the low-confidence hint handles (requirement 6.49). No exception reaches Flutter. |
 | Low-confidence result | Smart Glance result with confidence below 0.3 or text `UNKNOWN`, `BLANK`, `NO TEXT` or empty | `AiReaderProvider` skips the Morse pulses and plays the Try_Deep_Verify_Hint, the card shows "Could not read. Try Deep Verify", the live region announces it, and the session is still recorded (requirements 6.49, 6.50, 2.30). |
+| Unverified Smart Glance result | Evidence not STRONG or the text is not grounded in the OCR text | The extractor runs Deep Verify on the full frame by itself and delivers it with `verifiedByOcr = false`, route `deepVerifyCloud` and reason `unverified`. The user feels the busy state and hears the uncertain prefix (requirements 6.65 to 6.67, 2.31 to 2.34). |
+| Unverified result, Deep Verify unavailable or failed | Offline, quota block, cloud disabled, no App Check token, a failure, a timeout over 15000 ms or an unparseable response | No unverified text is delivered. The extractor returns `UNKNOWN`, confidence 0.0, and the low-confidence hint path applies (requirement 6.68). |
 | Debug override | Invalid mode string or release build | `ArgValidator` rejects an unknown string with `invalid_arguments`. A release build ignores the argument. |
 | Cloud timeout | Over 10000 ms | Return the on-device result, or the deterministic fallback when none exists. When no on-device run happened (status not `AVAILABLE`, or mode `ONLY_IN_CLOUD`), the reason is `none`, not `onDeviceError` (requirement 6.55). |
 | Deep Verify cloud failure | Request fails or takes over 15000 ms | Return the deterministic fallback. No escalation resend. |
@@ -1528,6 +1885,9 @@ The golden file holds at least 500 generated cases plus hand-written edge cases 
 - Flutter widget tests for `HybridRoutingInspector`: shows icon plus text for each route, has `Semantics` labels, updates within 200 ms of a fake route event (`tester.pump(Duration(milliseconds: 200))`), shows at most 20 history rows, and is an expandable panel in the mobile layout. A Calibration_Screen test checks the override selector appears only when `kDebugMode` is true, and that `AIReaderProvider` passes the override to a fake `NativeBridgeService`.
 - Flutter widget tests for the Deep Verify controls: the button is at least 72dp high with a `Semantics` label, an 800 ms two-finger long press and a button tap both call `runSmartGlance(deepVerify: true)` on a fake `NativeBridgeService`, and the pill and inspector show `DEEP VERIFY`.
 - Kotlin `PulseNavBridge` with fake channel results: `invalid_arguments` paths, `startCameraPipeline` false within 5 s.
+- Deafblind solo controls (task 9.18): Property 37, Property 38 and Property 39 (with a fake clock) as above; unit tests that new `TactilePreferences` default to 250 ms and 6.0, that a stored value (for example 80 ms and 3.0) survives `fromJson` and a save, and that a missing field gives 250 and 6.0; `remote_config_template_test.dart` with `morse_unit_ms` 250; `VolumeKeyEvent` parsing (valid, optional fields, wrong types, no `morseUnitMs`); provider and widget tests with a fake `NativeBridgeService` for Up, Down (identical `pressConfirm()`), a fast result held back to 500 ms after the press, press during playback (no gate), press while busy, ready pattern once, `setKeepScreenOn` follows the screen and Calibration never activates the volume keys; Kotlin `VolumeKeyMapperTest` and the `setKeepScreenOn` case in `ArgValidator` tests.
+
+- Flat editorial redesign (task 9.20): Properties 40 to 44 (44 is the cheat sheet) as above (contrast, chip mapping, progress segments, week track); widget tests for NavigationBar labels at 360dp and 200 percent font scale, pill state words in Semantics, AI card chips, keypad hit areas, and "Copy code" with a fake clipboard and the "Code copied" announcement; golden tests are optional. The details are in "Flat Editorial Visual Design".
 
 ### Fakes for Hybrid Routing
 
@@ -1552,19 +1912,21 @@ On-device execution is verified on a supported AICore phone when one is availabl
 
 ```text
 pulsenav/test/
-  core/            morse_codec_test.dart, learning_metrics_test.dart, adaptive_deck_generator_test.dart, route_ring_buffer_test.dart, inference_override_resolver_test.dart, low_confidence_test.dart, ...
+  core/            volume_key_action_test.dart (Property 37), morse_codec_test.dart, learning_metrics_test.dart, adaptive_deck_generator_test.dart, route_ring_buffer_test.dart, inference_override_resolver_test.dart, low_confidence_test.dart, ...
   datamodels/      roundtrip_and_tolerant_parse_test.dart, route_event_test.dart
   services/        document_paths_test.dart, remote_config_parse_test.dart, remote_config_template_test.dart, telemetry_parse_test.dart
-  ui/              haptic_signatures_test.dart, theme_tokens_test.dart, widget tests (including the low-confidence card)
+  ui/              haptic_signatures_test.dart (includes Property 38), theme_tokens_test.dart, widget tests (including the low-confidence card)
   golden/          morse_parity.json
   support/         generators.dart
 pulsenav/android/app/src/androidTest/kotlin/com/pulsenav/app/ai/HybridRoutingSmokeTest.kt
 pulsenav/android/app/src/test/kotlin/com/pulsenav/app/
   haptics/MorseWaveformPropertyTest.kt, MorseParityTest.kt
   ai/ResponseParserPropertyTest.kt, EscalationPolicyPropertyTest.kt, RoutePolicyPropertyTest.kt, HybridTactileExtractorTest.kt, fakes/, DeterministicFallbackPropertyTest.kt, BackoffSchedulePropertyTest.kt
-  bridge/ArgValidatorPropertyTest.kt, MorseUnitPropertyTest.kt
+  bridge/ArgValidatorPropertyTest.kt, VolumeKeyMapperTest.kt (MorseUnitPropertyTest.kt removed with Property 23)
   vision/AlignmentStateMachinePropertyTest.kt, CropGeometryTest.kt
   ai/FailureReasonTest.kt, ThinkingPolicyTest.kt (purpose, model name, cache key with thinking variant)
+  ai/OcrEvidenceGroundingPropertyTest.kt (Property 35), SmartGlanceGatePropertyTest.kt (Property 36), PromptBuilderTest.kt (prompt rules)
+tools/eval/   evaluation harness script, README, labels example (photos folder gitignored, not shipped)
 firestore-rules-test/   rules.test.ts
 ```
 

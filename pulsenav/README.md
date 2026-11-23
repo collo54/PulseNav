@@ -22,7 +22,8 @@ PulseNav is an offline-first Point-to-Read app for Deafblind users on a standard
 12. [Switching back from the lab project](#switching-back-from-the-lab-project)
 13. [Project structure](#project-structure)
 14. [Accessibility stance](#accessibility-stance)
-15. [License](#license)
+15. [Visual design](#visual-design)
+16. [License](#license)
 
 ## Prerequisites and setup
 
@@ -315,7 +316,7 @@ The temporary lab project (`aiBackend=vertexAI`, Agent Platform) is short-lived.
 
 ## Remote Config template
 
-`remoteconfig.template.json` (workspace root) holds all nine Remote Config keys at their compiled defaults, except `cloud_fallback_model`, which is `gemini-3.5-flash-lite`. The compiled default in `AppRemoteConfig` stays `gemini-3.8-flash`.
+`remoteconfig.template.json` (workspace root) holds all nine Remote Config keys at their compiled defaults, except `cloud_fallback_model`, which is `gemini-3.5-flash-lite`. The compiled default in `AppRemoteConfig` stays `gemini-3.8-flash`. `morse_unit_ms` is 250 (the slow Morse default for new users).
 
 Deploy from the workspace root (set `$env:CI="true"` in PowerShell for a non-interactive run):
 
@@ -341,6 +342,7 @@ pulsenav/
     screens/              Initialization, Live Reader, Calibration
     layouts/              Mobile and tablet layouts
     ui/                   Design system tokens, haptics helpers, screens and widgets
+  assets/fonts/           Plus Jakarta Sans (500, 600, 700, 800) and its OFL.txt
   test/                   Flutter tests (test/support holds generators)
   android/app/
     build.gradle.kts      Dependencies, aiBackend property, BuildConfig
@@ -367,8 +369,21 @@ PulseNav is Morse-only and has no audio output. It does not use text-to-speech, 
 - Themes: light, dark and high contrast (#FFD600 on #000000).
 - TalkBack: all controls and status pills have spoken labels, so a caregiver or a user with a refreshable Braille display can operate the app with TalkBack on. The distilled text and category are exposed as a live region, so TalkBack and Braille displays announce each new result. The camera preview is excluded from the accessibility tree and described by text ("Camera active, finger tracked").
 - TalkBack can speak while the phone vibrates, but the app itself never plays audio.
-- Physical Volume Up and Down change the Morse unit by 10 ms (60 to 250 ms) while the Live Reader or Calibration screen is active. The system volume popup is suppressed there.
+- On the Live Reader screen, physical Volume Up runs Smart Glance and Volume Down runs Deep Verify, each with one short tick. The system volume popup is suppressed there; on every other screen the keys change the system volume. The Morse unit is changed with the sliders on the Calibration screen (new users start at 250 ms with a 6.0 inter-letter gap).
+
+## Visual design
+
+The app uses a flat editorial look: a near-white canvas, flat pastel tiles with dark ink text, thin dark outlines, pill-shaped controls and no shadows. The redesign changes presentation only. Haptic patterns, state, providers, callbacks and `Semantics` labels are unchanged, so the Deafblind user's experience is the same. The look serves caregivers and partially sighted users.
+
+- **Tokens.** Colors are in `lib/ui/app_colors.dart` (`AppColorPalette`, Light, Dark and High-Contrast), the type scale in `lib/ui/app_typography.dart`, and shapes and spacing in `lib/ui/app_spacing.dart`. Text on a pastel fill is always dark ink in Light. High-Contrast keeps #FFD600 on #000000 and has no pastel colors. A unit test checks the contrast of every declared text and fill pair in all three palettes.
+- **Controls.** One shared pill control (`lib/ui/widgets/pill_button.dart`). Its state word ("Ready", "Active", "Playing", "Off") is spoken through `Semantics`, and a check icon plus a heavier border mark the selected state, so color is never the only cue. Pills are at least 56dp high, and 72dp for primary actions.
+- **Light gamification.** A segmented progress track in the drill, a Monday to Sunday week track and a stats row on the Decks screen, and a "Block complete" card. These are derived from data the app already holds. They add no stored data and no sound, no animation lasts longer than 300 ms, and reduced-motion settings turn the animation off.
+- **Morse cheat sheet.** The Drill tab has a "Cheat sheet" button that lists every character the Morse codec supports. The list is generated from the codec table, and tapping a tile pulses that character.
+
+### Font
+
+Plus Jakarta Sans (weights 500, 600, 700 and 800) is bundled as app assets in `assets/fonts/` and declared in `pubspec.yaml`. It is licensed under the SIL Open Font License 1.1; the licence text is in `assets/fonts/OFL.txt`. Source: the official release at https://github.com/tokotype/PlusJakartaSans (version 2.7.1). The app never downloads a font at runtime, so the type renders in Airplane Mode.
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE).
+Apache License 2.0. See [LICENSE](LICENSE). The bundled Plus Jakarta Sans font is licensed separately under the SIL Open Font License 1.1 (`assets/fonts/OFL.txt`).

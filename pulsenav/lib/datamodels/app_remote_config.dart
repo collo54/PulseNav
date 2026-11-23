@@ -22,7 +22,7 @@ class AppRemoteConfig {
   final String aiInferenceMode;
 
   const AppRemoteConfig({
-    this.morseUnitMs = 80,
+    this.morseUnitMs = 250,
     this.morseMinPerceptibleMs = 60,
     this.enableCloudFallback = true,
     this.maxDistilledWords = defaultMaxDistilledWords,
@@ -39,7 +39,7 @@ class AppRemoteConfig {
       fallback: defaultMaxDistilledWords,
     );
     return AppRemoteConfig(
-      morseUnitMs: readInt(json['morse_unit_ms'], fallback: 80, min: 1),
+      morseUnitMs: readInt(json['morse_unit_ms'], fallback: 250, min: 1),
       morseMinPerceptibleMs: readInt(
         json['morse_min_perceptible_ms'],
         fallback: 60,
@@ -111,7 +111,7 @@ class AppRemoteConfig {
     final passRate = values['learning_block_pass_rate'];
     final enable = values['enable_cloud_fallback'];
     return AppRemoteConfig(
-      morseUnitMs: intIn('morse_unit_ms', 1, 2000) ?? 80,
+      morseUnitMs: intIn('morse_unit_ms', 1, 2000) ?? 250,
       morseMinPerceptibleMs: intIn('morse_min_perceptible_ms', 0, 2000) ?? 60,
       enableCloudFallback: enable is bool ? enable : true,
       maxDistilledWords:

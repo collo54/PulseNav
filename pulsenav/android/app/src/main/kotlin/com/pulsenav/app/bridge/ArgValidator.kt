@@ -126,4 +126,10 @@ object ArgValidator {
         val active = raw["active"] as? Boolean ?: return invalid("active must be a bool")
         return Result.Ok(mapOf("active" to active))
     }
+
+    fun setKeepScreenOn(raw: Map<*, *>?): Result {
+        if (raw == null) return invalid("arguments missing")
+        val on = raw["on"] as? Boolean ?: return invalid("on must be a bool")
+        return Result.Ok(mapOf("on" to on))
+    }
 }

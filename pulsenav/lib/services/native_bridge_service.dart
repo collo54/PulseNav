@@ -181,6 +181,10 @@ class NativeBridgeService {
   Future<void> setVolumeKeysActive(bool active) =>
       _invoke<void>('setVolumeKeysActive', {'active': active});
 
+  /// Sets or clears `FLAG_KEEP_SCREEN_ON` on the main window.
+  Future<void> setKeepScreenOn(bool on) =>
+      _invoke<void>('setKeepScreenOn', {'on': on});
+
   /// Valid `"frame"` events only. Malformed events are dropped.
   Stream<TelemetryFrame> get telemetry =>
       _typed('frame', TelemetryFrame.tryParse);

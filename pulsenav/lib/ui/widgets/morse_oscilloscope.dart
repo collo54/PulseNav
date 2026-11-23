@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../datamodels/telemetry_frame.dart';
 import '../app_colors.dart';
 import '../app_spacing.dart';
+import '../app_typography.dart';
 
 /// Live Morse oscilloscope.
 ///
@@ -82,8 +83,11 @@ class _MorseOscilloscopeState extends State<MorseOscilloscope> {
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
             color: palette.surface,
-            borderRadius: AppSpacing.borderRadiusLg,
-            border: Border.all(color: palette.borderSubtle),
+            borderRadius: AppSpacing.borderRadiusMd,
+            border: Border.all(
+              color: palette.isHighContrast ? palette.outline : palette.hairline,
+              width: palette.isHighContrast ? 2 : 1,
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -111,22 +115,18 @@ class _MorseOscilloscopeState extends State<MorseOscilloscope> {
                   painter: _TracePainter(
                     samples: List.of(_samples),
                     version: _version,
-                    dot: palette.morseDotActive,
-                    dash: palette.morseDashActive,
-                    base: palette.borderStrong,
+                    dot: palette.pastelSky,
+                    dash: palette.pastelAmber,
+                    base: palette.outline,
                   ),
                 ),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text('Raw text: $raw',
-                  style: TextStyle(color: palette.textSecondary)),
+                  style: TextStyle(color: palette.inkSecondary)),
               Text(
                 'Morse: $morse',
-                style: TextStyle(
-                  color: palette.textPrimary,
-                  fontFamily: 'monospace',
-                  fontWeight: FontWeight.w700,
-                ),
+                style: AppTypography.morse.copyWith(color: palette.ink),
               ),
             ],
           ),

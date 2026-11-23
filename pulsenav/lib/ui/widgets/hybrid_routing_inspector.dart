@@ -8,7 +8,11 @@ import '../../providers/routing_inspector_provider.dart';
 import '../app_colors.dart';
 import '../app_spacing.dart';
 import '../app_typography.dart';
+import '../chip_style.dart';
+import '../../datamodels/tactile_read_result.dart';
 import 'accessible_control.dart';
+import 'editorial_card.dart';
+import 'status_chip.dart';
 
 /// Hybrid Routing Inspector (requirements 7.18 to 7.20).
 ///
@@ -33,7 +37,6 @@ class _HybridRoutingInspectorState
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppColorPalette.of(context);
     final inspector = ref.watch(routingInspectorProvider);
     final config = ref.watch(remoteConfigProvider);
     final override = ref.watch(inferenceModeOverrideProvider);
@@ -51,14 +54,7 @@ class _HybridRoutingInspectorState
               'reason ${last.escalationReason.name}, '
               '${last.latencyMs} milliseconds';
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: AppSpacing.borderRadiusMd,
-        border: Border.all(color: palette.borderSubtle),
-      ),
+    return EditorialCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -203,7 +199,7 @@ class _History extends StatelessWidget {
   }
 }
 
-/// Icon plus text for a route. Color is never the only cue.
+/// Icon plus text chip for a route. Color is never the only cue.
 class _RouteLabel extends StatelessWidget {
   const _RouteLabel({required this.route});
 
@@ -211,33 +207,15 @@ class _RouteLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppColorPalette.of(context);
-    final (IconData icon, String text, Color color) = switch (route) {
-      RouteKind.onDevice => (Icons.smartphone, 'ON-DEVICE', palette.offlineBadge),
-      RouteKind.inCloud => (Icons.cloud, 'CLOUD', palette.cloudFallbackBadge),
-      RouteKind.deepVerifyCloud => (
-        Icons.manage_search,
-        'DEEP VERIFY',
-        palette.cloudFallbackBadge,
-      ),
-      RouteKind.deterministicFallback => (
-        Icons.cloud_off,
-        'OFFLINE FALLBACK',
-        palette.danger,
-      ),
+    final source = switch (route) {
+      RouteKind.onDevice => InferenceSource.onDevice,
+      RouteKind.inCloud => InferenceSource.inCloud,
+      RouteKind.deepVerifyCloud => InferenceSource.deepVerifyCloud,
+      RouteKind.deterministicFallback => InferenceSource.deterministicFallback,
     };
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, color: color, size: 20),
-        const SizedBox(width: AppSpacing.xxs),
-        Flexible(
-          child: Text(
-            text,
-            style: TextStyle(color: color, fontWeight: FontWeight.w700),
-          ),
-        ),
-      ],
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: StatusChip.fromStyle(routeChipStyle(source)),
     );
   }
 }
@@ -260,16 +238,23 @@ class _InfoRow extends StatelessWidget {
       container: true,
       label: '$label: $value',
       excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxs),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: palette.isHighContrast ? palette.outline : palette.hairline,
+            ),
+          ),
+        ),
         child: Row(
           children: [
-            Icon(icon, size: 20, color: palette.textSecondary),
+            Icon(icon, size: 20, color: palette.inkSecondary),
             const SizedBox(width: AppSpacing.xs),
             Expanded(
               child: Text(
                 label,
-                style: TextStyle(color: palette.textSecondary),
+                style: AppTypography.body.copyWith(color: palette.inkSecondary),
               ),
             ),
             Flexible(

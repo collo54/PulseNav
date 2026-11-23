@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/ai_orchestrator.dart';
 import '../core/app_exceptions.dart';
+import '../core/week_track.dart';
 import '../core/weekly_summary_calculator.dart';
 import '../datamodels/drill_attempt.dart';
 import '../datamodels/practice_deck.dart';
@@ -23,6 +24,32 @@ final practiceDecksProvider = StreamProvider<List<PracticeDeck>>((ref) {
       );
 });
 
+/// Collapses a shared deck that is listed twice. A deck you published
+/// (`custom_*` id, with a share code) and the copy made by importing that same
+/// code (`shared_<code>` id) carry one share code. The first deck of each
+/// share code is kept, preferring the original over the `shared_` copy. Decks
+/// without a share code are never merged. Display only: no data changes.
+List<PracticeDeck> dedupeDecks(List<PracticeDeck> decks) {
+  final out = <PracticeDeck>[];
+  final indexByCode = <String, int>{};
+  for (final d in decks) {
+    final code = d.shareCode;
+    if (code == null) {
+      out.add(d);
+      continue;
+    }
+    final at = indexByCode[code];
+    if (at == null) {
+      indexByCode[code] = out.length;
+      out.add(d);
+    } else if (out[at].id.startsWith('shared_') &&
+        !d.id.startsWith('shared_')) {
+      out[at] = d;
+    }
+  }
+  return out;
+}
+
 /// Outcome message shown by the Caregiver Decks screen.
 @immutable
 class CaregiverDecksState {
@@ -33,6 +60,7 @@ class CaregiverDecksState {
     this.invalidPromptIndex,
     this.lastShareCode,
     this.summary,
+    this.weekPracticed,
   });
 
   final bool busy;
@@ -45,6 +73,11 @@ class CaregiverDecksState {
   final String? lastShareCode;
   final WeeklySummary? summary;
 
+  /// Monday-first flags of the days of the current local calendar week with
+  /// at least one drill attempt. A read-only derivation of local attempts;
+  /// never persisted.
+  final List<bool>? weekPracticed;
+
   CaregiverDecksState copyWith({
     bool? busy,
     Object? message = _unset,
@@ -52,6 +85,7 @@ class CaregiverDecksState {
     Object? invalidPromptIndex = _unset,
     Object? lastShareCode = _unset,
     Object? summary = _unset,
+    Object? weekPracticed = _unset,
   }) =>
       CaregiverDecksState(
         busy: busy ?? this.busy,
@@ -66,6 +100,9 @@ class CaregiverDecksState {
         summary: identical(summary, _unset)
             ? this.summary
             : summary as WeeklySummary?,
+        weekPracticed: identical(weekPracticed, _unset)
+            ? this.weekPracticed
+            : weekPracticed as List<bool>?,
       );
 
   static const Object _unset = Object();
@@ -245,9 +282,13 @@ class CaregiverDecksController extends Notifier<CaregiverDecksState> {
         DocumentPaths.drillAttempts(uid),
         DrillAttempt.fromJson,
       );
-      final summary = WeeklySummaryCalculator.compute(
-          attempts, ref.read(learningClockProvider)());
-      state = state.copyWith(summary: summary);
+      final now = ref.read(learningClockProvider)();
+      final summary = WeeklySummaryCalculator.compute(attempts, now);
+      state = state.copyWith(
+        summary: summary,
+        weekPracticed:
+            WeekTrack.practicedDays(attempts.map((a) => a.timestamp), now),
+      );
       await _fs.writeWeeklySummary(uid, summary);
     } catch (e) {
       debugPrint('Weekly summary failed: $e');

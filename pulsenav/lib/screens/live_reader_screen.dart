@@ -4,7 +4,6 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/ai_orchestrator.dart';
 import '../core/morse_codec.dart';
 import '../datamodels/telemetry_frame.dart';
 import '../datamodels/tactile_read_result.dart';
@@ -12,20 +11,25 @@ import '../datamodels/volume_key_event.dart';
 import '../layouts/adaptive_shell.dart';
 import '../providers/ai_reader_provider.dart';
 import '../providers/camera_permission_provider.dart';
-import '../providers/preferences_provider.dart';
-import '../providers/remote_config_provider.dart';
 import '../providers/telemetry_provider.dart';
 import '../services/native_bridge_provider.dart';
 import '../services/native_bridge_service.dart';
 import '../ui/app_colors.dart';
 import '../ui/app_spacing.dart';
+import '../ui/app_typography.dart';
 import '../ui/haptics/tactile_control.dart';
 import '../ui/haptics/tactile_feedback.dart';
+import '../ui/morse_haptic_signatures.dart';
 import '../ui/widgets/camera_permission_panel.dart';
 import '../ui/widgets/deep_verify_controls.dart';
 import '../ui/widgets/morse_oscilloscope.dart';
 import '../ui/widgets/rotated_preview_box.dart';
+import '../ui/widgets/status_chip.dart';
 import '../ui/widgets/telemetry_badges.dart';
+
+/// Hint line for caregivers under the action pills (requirement 10.14).
+const String kVolumeKeyHint =
+    'Volume Up: Smart Glance · Volume Down: Deep Verify';
 
 /// Live Tactile Reader: camera area with fingertip reticle and ROI overlay,
 /// status pills, Oscilloscope and mode controls.
@@ -93,6 +97,7 @@ class _LiveReaderScreenState extends ConsumerState<LiveReaderScreen>
     );
     try {
       await _bridge.setVolumeKeysActive(true);
+      await _bridge.setKeepScreenOn(true);
     } catch (e) {
       debugPrint('LiveReaderScreen activate failed: ${e.runtimeType}');
     }
@@ -116,6 +121,8 @@ class _LiveReaderScreenState extends ConsumerState<LiveReaderScreen>
         return;
       }
       final ok = await _bridge.startCameraPipeline();
+      // The camera runs, so a press will work (requirement 7.33).
+      if (ok && mounted && _active) unawaited(_playReady());
       final textureId = ok ? await _bridge.getPreviewTextureId() : null;
       // Re-seed the geometry from the running pipeline (the event may have
       // fired before anyone listened).
@@ -164,24 +171,24 @@ class _LiveReaderScreenState extends ConsumerState<LiveReaderScreen>
     try {
       await _bridge.stopCameraPipeline();
       await _bridge.setVolumeKeysActive(false);
+      await _bridge.setKeepScreenOn(false);
     } catch (e) {
       debugPrint('LiveReaderScreen deactivate failed: ${e.runtimeType}');
     }
   }
 
   void _onVolumeKey(VolumeKeyEvent e) {
-    final notifier = ref.read(preferencesProvider.notifier);
-    final prefs = ref.read(preferencesProvider);
-    final effective = RemoteConfigResolver.effectiveMorseUnitMs(
-      ref.read(remoteConfigProvider),
-      ref.read(hasStoredPreferencesProvider) ? prefs : null,
-    );
-    if (effective == e.morseUnitMs) return;
-    unawaited(notifier
-        .save(prefs.copyWith(morseUnitMs: e.morseUnitMs))
-        .catchError((Object err) {
-      debugPrint('save morseUnitMs failed: ${err.runtimeType}');
-    }));
+    if (!mounted) return;
+    unawaited(ref.read(aiReaderProvider.notifier).onVolumeKey(e));
+  }
+
+  Future<void> _playReady() async {
+    try {
+      final ready = MorseHapticSignatures.readyPattern();
+      await _bridge.pulseRawWaveform(ready.timings, ready.amplitudes);
+    } catch (e) {
+      debugPrint('LiveReaderScreen ready pattern failed: ${e.runtimeType}');
+    }
   }
 
   @override
@@ -247,42 +254,73 @@ class _ModeControls extends ConsumerWidget {
     final reader = ref.watch(aiReaderProvider);
     final notifier = ref.read(aiReaderProvider.notifier);
     final spell = reader.mode == ReadingMode.spell;
-    return Wrap(
-      spacing: AppSpacing.xs,
-      runSpacing: AppSpacing.xs,
+    final palette = AppColorPalette.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TactileControl(
-          label: 'Spell mode',
-          icon: Icons.spellcheck,
-          selected: spell,
-          stateText: spell ? 'Active' : 'Off',
-          onPressed: () => notifier.setMode(ReadingMode.spell),
+        // Two-segment mode selector: Spell | Smart Glance.
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: TactileControl(
+                label: 'Spell mode',
+                visibleLabel: 'Spell',
+                icon: Icons.spellcheck,
+                fullWidth: true,
+                selected: spell,
+                stateText: spell ? 'Active' : 'Off',
+                onPressed: () => notifier.setMode(ReadingMode.spell),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: TactileControl(
+                label: 'Smart Glance mode',
+                visibleLabel: 'Smart Glance',
+                icon: Icons.auto_awesome,
+                fullWidth: true,
+                selected: !spell,
+                stateText: !spell ? 'Active' : 'Off',
+                onPressed: () => notifier.setMode(ReadingMode.smartGlance),
+              ),
+            ),
+          ],
         ),
-        TactileControl(
-          label: 'Smart Glance mode',
-          icon: Icons.auto_awesome,
-          selected: !spell,
-          stateText: !spell ? 'Active' : 'Off',
-          onPressed: () => notifier.setMode(ReadingMode.smartGlance),
-        ),
+        const SizedBox(height: AppSpacing.xs),
         if (spell)
           TactileControl(
             label: reader.playing ? 'Stop pulses' : 'Spell word',
             icon: reader.playing ? Icons.stop : Icons.touch_app,
+            edgeAction: true,
+            fullWidth: true,
+            selected: reader.playing,
             stateText: reader.playing ? 'Playing' : 'Ready',
             onPressed: () {
               final word = ref.read(telemetryProvider).value?.ocrSnippet ?? '';
               notifier.onSpellTap(word);
             },
           )
-        else
+        else ...[
           TactileControl(
             label: 'Smart Glance',
             icon: Icons.center_focus_strong,
+            edgeAction: true,
+            fullWidth: true,
+            fill: palette.pastelMint,
             stateText: reader.busy ? 'Busy' : 'Ready',
             onPressed: reader.busy ? null : () => notifier.runSmartGlance(),
           ),
-        if (!spell) const DeepVerifyButton(),
+          const SizedBox(height: AppSpacing.xs),
+          const DeepVerifyButton(),
+        ],
+        const SizedBox(height: AppSpacing.xs),
+        // Caregiver hint for the volume keys (task 9.18 wiring is unchanged).
+        Text(
+          kVolumeKeyHint,
+          textAlign: TextAlign.center,
+          style: AppTypography.body.copyWith(color: palette.inkSecondary),
+        ),
       ],
     );
   }
@@ -312,9 +350,8 @@ class _CameraPanel extends StatelessWidget {
         ? DecoratedBox(
             decoration: BoxDecoration(
               color: AppColorPalette.of(context).surface,
-              border:
-                  Border.all(color: AppColorPalette.of(context).borderSubtle),
-              borderRadius: AppSpacing.borderRadiusLg,
+              border: Border.all(color: AppColorPalette.of(context).hairline),
+              borderRadius: AppSpacing.borderRadiusMd,
             ),
             child: CameraPermissionPanel(
               permanentlyDenied:
@@ -398,7 +435,8 @@ class _CameraPreviewState extends ConsumerState<_CameraPreview> {
             child: CustomPaint(
               painter: _OverlayPainter(
                 frame: frame,
-                roiColor: palette.borderStrong,
+                roiColor: palette.outline,
+                haloColor: palette.surface,
                 reticleColor: switch (frame.alignment) {
                   AlignmentState.locked => palette.alignmentLocked,
                   AlignmentState.near => palette.alignmentNear,
@@ -424,12 +462,15 @@ class _CameraPreviewState extends ConsumerState<_CameraPreview> {
       container: true,
       label: label,
       child: ClipRRect(
-        borderRadius: AppSpacing.borderRadiusLg,
+        borderRadius: AppSpacing.borderRadiusMd,
         child: Container(
           decoration: BoxDecoration(
             color: palette.surface,
-            border: Border.all(color: palette.borderSubtle),
-            borderRadius: AppSpacing.borderRadiusLg,
+            border: Border.all(
+              color: palette.isHighContrast ? palette.outline : palette.hairline,
+              width: palette.isHighContrast ? 2 : 1,
+            ),
+            borderRadius: AppSpacing.borderRadiusMd,
           ),
           child: Stack(
             fit: StackFit.expand,
@@ -502,26 +543,7 @@ class _OverlayLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = AppColorPalette.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm, vertical: AppSpacing.xxs),
-      decoration: BoxDecoration(
-        color: palette.canvas,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: palette.borderStrong, width: 2),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 18, color: palette.textPrimary),
-          const SizedBox(width: AppSpacing.xxs),
-          Text(text,
-              style: TextStyle(
-                  color: palette.textPrimary, fontWeight: FontWeight.w700)),
-        ],
-      ),
-    );
+    return StatusChip(icon: icon, text: text, semanticsLabel: text);
   }
 }
 
@@ -532,32 +554,50 @@ class _OverlayPainter extends CustomPainter {
     required this.frame,
     required this.roiColor,
     required this.reticleColor,
+    required this.haloColor,
   });
 
   final TelemetryFrame frame;
-  final Color roiColor, reticleColor;
+  final Color roiColor, reticleColor, haloColor;
 
   @override
   void paint(Canvas canvas, Size size) {
+    // Every shape gets a wide halo first, so the flat pastel colors stay
+    // visible over any camera image.
     final roi = frame.roi;
+    final roiRect = Rect.fromLTRB(roi.left * size.width, roi.top * size.height,
+        roi.right * size.width, roi.bottom * size.height);
     canvas.drawRect(
-      Rect.fromLTRB(roi.left * size.width, roi.top * size.height,
-          roi.right * size.width, roi.bottom * size.height),
+      roiRect,
+      Paint()
+        ..color = haloColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 6,
+    );
+    canvas.drawRect(
+      roiRect,
       Paint()
         ..color = roiColor
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );
     final c = Offset(frame.fingerX * size.width, frame.fingerY * size.height);
+    final halo = Paint()
+      ..color = haloColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 7;
     final p = Paint()
       ..color = reticleColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3;
+    canvas.drawCircle(c, 16, halo);
     canvas.drawCircle(c, 16, p);
     if (frame.alignment != AlignmentState.none) {
+      canvas.drawCircle(c, 4, halo..style = PaintingStyle.fill);
       canvas.drawCircle(c, 4, p..style = PaintingStyle.fill);
     }
     if (frame.alignment == AlignmentState.locked) {
+      canvas.drawCircle(c, 24, halo..style = PaintingStyle.stroke);
       canvas.drawCircle(c, 24, p..style = PaintingStyle.stroke);
     }
   }
@@ -566,5 +606,6 @@ class _OverlayPainter extends CustomPainter {
   bool shouldRepaint(covariant _OverlayPainter old) =>
       old.frame != frame ||
       old.roiColor != roiColor ||
+      old.haloColor != haloColor ||
       old.reticleColor != reticleColor;
 }

@@ -14,7 +14,7 @@ import 'package:pulsenav/ui/app_theme.dart';
 import 'package:pulsenav/ui/haptics/tactile_feedback.dart';
 import 'package:pulsenav/ui/primary_navigation_shell.dart';
 import 'package:pulsenav/ui/screens/initialization_screen.dart';
-import 'package:pulsenav/ui/widgets/accessible_control.dart';
+import 'package:pulsenav/ui/widgets/pill_button.dart';
 
 import '../support/fakes.dart';
 
@@ -53,8 +53,8 @@ Future<void> _pump(
 /// Checks overflow, hit areas and semantics labels of every built control.
 void _auditControls(WidgetTester tester, {int minControls = 1}) {
   expect(tester.takeException(), isNull, reason: 'overflow or build error');
-  final finder = find.byType(AccessibleControl, skipOffstage: false);
-  final controls = tester.widgetList<AccessibleControl>(finder).toList();
+  final finder = find.byType(PillButton, skipOffstage: false);
+  final controls = tester.widgetList<PillButton>(finder).toList();
   expect(controls.length, greaterThanOrEqualTo(minControls));
   final screen = Offset.zero & tester.view.physicalSize;
   var i = 0;
@@ -140,8 +140,8 @@ void main() {
     final xs = <double>[];
     for (final d in PrimaryDestination.values) {
       final f = find.descendant(
-          of: find.byType(NavigationBar), matching: find.text(d.label));
-      expect(f, findsOneWidget, reason: d.label);
+          of: find.byType(NavigationBar), matching: find.text(d.shortLabel));
+      expect(f, findsOneWidget, reason: d.shortLabel);
       xs.add(tester.getCenter(f).dx);
     }
     final sorted = [...xs]..sort();

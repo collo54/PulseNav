@@ -319,9 +319,17 @@ class _ThreeZoneMorseKeypadState extends State<ThreeZoneMorseKeypad> {
     Map<CustomSemanticsAction, VoidCallback>? actions,
   }) {
     final pressed = _pressed == zone;
-    final bg = pressed ? palette.primary : palette.surfaceElevated;
-    final fg = pressed ? palette.onPrimary : palette.textPrimary;
     final isCenter = zone == _Zone.submit;
+    // Flat pads: DOT sky, SUBMIT/SPACE surface, DASH amber. Pressing draws a
+    // 2dp ink ring as a visual effect only.
+    final bg = switch (zone) {
+      _Zone.dot => palette.pastelSky,
+      _Zone.submit => palette.surface,
+      _Zone.dash => palette.pastelAmber,
+    };
+    final fg = palette.onFill(bg);
+    final ringWidth =
+        pressed ? 2.0 : (isCenter ? palette.outlineStrongWidth : palette.outlineWidth);
 
     return Expanded(
       child: Semantics(
@@ -333,19 +341,20 @@ class _ThreeZoneMorseKeypadState extends State<ThreeZoneMorseKeypad> {
         excludeSemantics: true,
         onTap: widget.enabled ? onTap : null,
         customSemanticsActions: actions,
-        child: DecoratedBox(
+        // The zone (and its hit area) is the full third. The pad inside it is
+        // inset by half the key gap, so pads are keyGap apart.
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.keyGap / 2),
+          child: DecoratedBox(
           decoration: BoxDecoration(
             color: bg,
-            // Borders sit inside the zone, so no gap appears between zones.
-            border: Border(
-              top: BorderSide(color: palette.borderStrong, width: 2),
-              left: zone == _Zone.dot
-                  ? BorderSide.none
-                  : BorderSide(color: palette.borderStrong, width: 2),
-            ),
+            borderRadius: AppSpacing.borderRadiusTile,
+            border: Border.all(color: palette.outline, width: ringWidth),
           ),
           child: Center(
-            child: Column(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(icon, color: fg, size: 32),
@@ -353,11 +362,7 @@ class _ThreeZoneMorseKeypadState extends State<ThreeZoneMorseKeypad> {
                 Text(
                   glyph,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: fg,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: AppTypography.cardTitle.copyWith(color: fg),
                 ),
                 if (isCenter) ...[
                   const SizedBox(height: AppSpacing.xxs),
@@ -375,7 +380,9 @@ class _ThreeZoneMorseKeypadState extends State<ThreeZoneMorseKeypad> {
                 ],
               ],
             ),
+            ),
           ),
+        ),
         ),
       ),
     );

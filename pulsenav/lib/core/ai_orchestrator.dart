@@ -45,7 +45,7 @@ class RemoteConfigResolver {
     );
   }
 
-  /// The preferences value when present, otherwise the default 3.0 (there is
+  /// The preferences value when present, otherwise the default 6.0 (there is
   /// no Remote Config key for it).
   static double effectiveInterLetterGap(
     AppRemoteConfig rc,

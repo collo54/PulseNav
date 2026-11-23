@@ -1040,6 +1040,40 @@
         "chatSessionId": "sess_c08368fc-ab19-4b17-9502-5da5a4a630c6",
         "timestamp": 1795407584239
       }
+    ],
+    "9.18 Deafblind controls: volume keys run Smart Glance and Deep Verify, slow Morse defaults for new users": [
+      {
+        "executionId": "e0353bd0-033b-4667-8ee1-9ab700bbfdba",
+        "chatSessionId": "sess_c08368fc-ab19-4b17-9502-5da5a4a630c6",
+        "timestamp": 1795415597568
+      },
+      {
+        "executionId": "e0353bd0-033b-4667-8ee1-9ab700bbfdba",
+        "chatSessionId": "sess_c08368fc-ab19-4b17-9502-5da5a4a630c6",
+        "timestamp": 1795415604404
+      },
+      {
+        "executionId": "e0353bd0-033b-4667-8ee1-9ab700bbfdba",
+        "chatSessionId": "sess_c08368fc-ab19-4b17-9502-5da5a4a630c6",
+        "timestamp": 1795417024396
+      }
+    ],
+    "9.20 Flat editorial visual redesign with light gamification": [
+      {
+        "executionId": "b4bdac1d-6e41-46b2-846c-9ba4e3406bec",
+        "chatSessionId": "sess_c08368fc-ab19-4b17-9502-5da5a4a630c6",
+        "timestamp": 1795464091610
+      },
+      {
+        "executionId": "b4bdac1d-6e41-46b2-846c-9ba4e3406bec",
+        "chatSessionId": "sess_c08368fc-ab19-4b17-9502-5da5a4a630c6",
+        "timestamp": 1795464126789
+      },
+      {
+        "executionId": "b4bdac1d-6e41-46b2-846c-9ba4e3406bec",
+        "chatSessionId": "sess_c08368fc-ab19-4b17-9502-5da5a4a630c6",
+        "timestamp": 1795467719875
+      }
     ]
   }
 }

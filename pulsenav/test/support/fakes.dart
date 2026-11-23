@@ -58,10 +58,78 @@ class FakeNativeBridge extends NativeBridgeService {
     return true;
   }
 
+  /// Result of `startCameraPipeline`. Default false (no camera in tests).
+  bool startCameraResult = false;
+
+  /// Every call in order, for example `setVolumeKeysActive(true)`,
+  /// `raw[40]`, `runSmartGlance(deep=false)`, `stopHaptics`.
+  final List<String> calls = [];
+
+  /// Waveforms sent through `pulseRawWaveform`, in order.
+  final List<(List<int>, List<int>)> rawWaveforms = [];
+
+  /// Reply of `runSmartGlance`. Default: a confident result.
+  Map<String, dynamic> glanceReply = {
+    'distilledText': 'EXIT',
+    'confidence': 0.9,
+    'category': 'general',
+  };
+
+  /// When set, `runSmartGlance` waits for it (to keep a request running).
+  Completer<void>? glanceGate;
+
+  /// Controllable volume key events.
+  final StreamController<VolumeKeyEvent> volumeController =
+      StreamController<VolumeKeyEvent>.broadcast(sync: true);
+
   @override
   Future<bool> startCameraPipeline() async {
     startCameraCalls++;
-    return false;
+    calls.add('startCameraPipeline');
+    return startCameraResult;
+  }
+
+  @override
+  Future<void> setReadingMode(String mode) async {
+    calls.add('setReadingMode()');
+  }
+
+  @override
+  Future<void> setKeepScreenOn(bool on) async {
+    calls.add('setKeepScreenOn($on)');
+  }
+
+  @override
+  Future<void> pulseMorse({
+    required String text,
+    required int unitMs,
+    required double charGapMultiplier,
+    required double wordGapMultiplier,
+    required int dotAmplitude,
+    required int dashAmplitude,
+    String? categoryPrefix,
+  }) async {
+    calls.add('pulseMorse($text, $unitMs, $charGapMultiplier)');
+    final gate = morseGate;
+    if (gate != null) await gate.future;
+  }
+
+  /// When set, `pulseMorse` waits for it (keeps playback running).
+  Completer<void>? morseGate;
+
+  @override
+  Future<Map<String, dynamic>> runSmartGlance({
+    required bool useCloudFallback,
+    required int maxWords,
+    bool deepVerify = false,
+    String? cloudModel,
+    String? inferenceMode,
+    String? inferenceModeOverride,
+  }) async {
+    calls.add('runSmartGlance(deep=$deepVerify)');
+    final gate = glanceGate;
+    if (gate != null) await gate.future;
+    return glanceReply;
   }
   @override
   Future<int?> getPreviewTextureId() async => null;
@@ -73,11 +141,18 @@ class FakeNativeBridge extends NativeBridgeService {
   @override
   Future<void> stopCameraPipeline() async {}
   @override
-  Future<void> setVolumeKeysActive(bool active) async {}
+  Future<void> setVolumeKeysActive(bool active) async {
+    calls.add('setVolumeKeysActive($active)');
+  }
   @override
-  Future<void> pulseRawWaveform(List<int> timings, List<int> amplitudes) async {}
+  Future<void> pulseRawWaveform(List<int> timings, List<int> amplitudes) async {
+    rawWaveforms.add((timings, amplitudes));
+    calls.add('raw$timings');
+  }
   @override
-  Future<void> stopHaptics() async {}
+  Future<void> stopHaptics() async {
+    calls.add('stopHaptics');
+  }
   @override
   Stream<TelemetryFrame> get telemetry => const Stream<TelemetryFrame>.empty();
   @override
@@ -86,8 +161,7 @@ class FakeNativeBridge extends NativeBridgeService {
   @override
   Stream<RouteEvent> get routeEvents => const Stream<RouteEvent>.empty();
   @override
-  Stream<VolumeKeyEvent> get volumeKeyEvents =>
-      const Stream<VolumeKeyEvent>.empty();
+  Stream<VolumeKeyEvent> get volumeKeyEvents => volumeController.stream;
 }
 
 /// Firestore stand-in. Guest tests never reach it; any call fails loudly.

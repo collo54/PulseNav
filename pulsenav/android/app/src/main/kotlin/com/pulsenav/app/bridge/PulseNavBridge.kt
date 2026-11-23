@@ -18,8 +18,6 @@ const val COMMANDS_CHANNEL = "com.pulsenav.app/commands"
 const val TELEMETRY_CHANNEL = "com.pulsenav.app/telemetry"
 
 private const val CAMERA_START_TIMEOUT_MS = 5000L
-private const val UNIT_STEP_MS = 10
-private const val DEFAULT_MORSE_UNIT_MS = 80
 
 class PulseNavBridge(
     messenger: BinaryMessenger,
@@ -27,6 +25,7 @@ class PulseNavBridge(
     private val haptics: HapticsDelegate = NoOpHapticsDelegate(),
     private val ai: AiDelegate = NoOpAiDelegate(),
     private val permissions: PermissionDelegate = NoOpPermissionDelegate(),
+    private val screen: ScreenDelegate = NoOpScreenDelegate(),
 ) : MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -42,10 +41,7 @@ class PulseNavBridge(
         private set
 
     @Volatile
-    private var morseUnitMs: Int = DEFAULT_MORSE_UNIT_MS
-
-    @Volatile
-    private var readingMode: String = "spell"
+    private var readingMode: String = "glance"
 
     init {
         commands.setMethodCallHandler(this)
@@ -181,6 +177,13 @@ class PulseNavBridge(
 
             "setVolumeKeysActive" -> withValid(ArgValidator.setVolumeKeysActive(raw), reply) { args ->
                 volumeKeysActive = args["active"] as Boolean
+                if (!volumeKeysActive) keysDown.clear()
+                reply.success(null)
+            }
+
+            // Sets or clears FLAG_KEEP_SCREEN_ON. The method channel calls this on the main thread.
+            "setKeepScreenOn" -> withValid(ArgValidator.setKeepScreenOn(raw), reply) { args ->
+                screen.setKeepScreenOn(args["on"] as Boolean)
                 reply.success(null)
             }
 
@@ -203,32 +206,31 @@ class PulseNavBridge(
 
     // ---- Volume keys and lifecycle ----
 
-    /** Returns true when the key was consumed (volume popup suppressed). */
-    fun handleVolumeKey(keyCode: Int): Boolean {
-        if (!volumeKeysActive) return false
-        val delta = when (keyCode) {
-            KeyEvent.KEYCODE_VOLUME_UP -> UNIT_STEP_MS
-            KeyEvent.KEYCODE_VOLUME_DOWN -> -UNIT_STEP_MS
-            else -> return false
+    /** Volume keys currently held. Touched only on the main thread (Activity key callbacks). */
+    private val keysDown = HashSet<Int>()
+
+    /**
+     * Returns false when the system should handle the key (volume keys inactive, or not a volume key).
+     * Otherwise consumes key-down and key-up (no volume popup) and, on key-down, emits the event.
+     * Dart decides what the press means.
+     */
+    fun handleVolumeKey(keyCode: Int, event: KeyEvent): Boolean {
+        if (!VolumeKeyMapper.shouldConsume(volumeKeysActive, keyCode)) return false
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> {
+                val other = VolumeKeyMapper.otherKey(keyCode)
+                val otherDown = other != null && other in keysDown
+                keysDown.add(keyCode)
+                VolumeKeyMapper.event(keyCode, event.repeatCount, otherDown)?.let { emit(it) }
+            }
+            KeyEvent.ACTION_UP -> keysDown.remove(keyCode)
         }
-        val current = morseUnitMs
-        val next = MorseUnit.step(current, delta)
-        if (next == current) {
-            haptics.alignmentTick(false) // single tick at a bound
-        }
-        morseUnitMs = next
-        emit(
-            mapOf(
-                "type" to "volumeKey",
-                "direction" to if (delta > 0) "up" else "down",
-                "morseUnitMs" to next,
-            )
-        )
         return true
     }
 
     /** Cancels vibration, unbinds the camera and cancels in-flight inference. Synchronous and fast. */
     fun shutdownHardware() {
+        keysDown.clear()
         try { haptics.cancel() } catch (_: Exception) {}
         try { camera.stop() } catch (_: Exception) {}
         try { ai.cancelAll() } catch (_: Exception) {}

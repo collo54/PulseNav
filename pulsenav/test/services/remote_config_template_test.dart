@@ -44,6 +44,14 @@ void main() {
     expect(AppRemoteConfig.defaultCloudFallbackModel, 'gemini-3.8-flash');
   });
 
+  test('morse_unit_ms is 250 in the template and the compiled default', () {
+    expect(templateValues()['morse_unit_ms'], 250);
+    expect(const AppRemoteConfig().morseUnitMs, 250);
+    expect(AppRemoteConfig.fromJson(const {}).morseUnitMs, 250);
+    expect(AppRemoteConfig.fromRemote(const {}).morseUnitMs, 250);
+    expect(AppRemoteConfig.fromRemote({'morse_unit_ms': 'x'}).morseUnitMs, 250);
+  });
+
   test('gemini-3.5-flash-lite passes the fromRemote allow-list', () {
     final parsed = AppRemoteConfig.fromRemote(templateValues());
     expect(parsed.cloudFallbackModel, 'gemini-3.5-flash-lite');

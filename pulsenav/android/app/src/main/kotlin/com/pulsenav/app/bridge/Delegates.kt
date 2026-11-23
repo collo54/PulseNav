@@ -42,6 +42,16 @@ interface PermissionDelegate {
     fun openAppSettings(): Boolean
 }
 
+/** Window hooks. Called on the main thread. */
+interface ScreenDelegate {
+    /** Adds or clears `FLAG_KEEP_SCREEN_ON` on the activity window. */
+    fun setKeepScreenOn(on: Boolean)
+}
+
+class NoOpScreenDelegate : ScreenDelegate {
+    override fun setKeepScreenOn(on: Boolean) {}
+}
+
 /** Default: nothing can be asked, so the answer is always "denied". */
 class NoOpPermissionDelegate : PermissionDelegate {
     override fun requestCameraPermission(onResult: (String) -> Unit) = onResult("denied")

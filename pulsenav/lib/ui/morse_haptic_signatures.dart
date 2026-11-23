@@ -76,6 +76,20 @@ abstract final class MorseHapticSignatures {
         const [pulseAmplitude, 0, pulseAmplitude],
       );
 
+  /// Press_Confirmation: one 40 ms tick at amplitude 255, the same for Volume
+  /// Up and Volume Down (requirement 2.35).
+  static HapticWaveform pressConfirm() =>
+      HapticWaveform(const [40], const [255]);
+
+  /// Busy buzz: one 150 ms pulse at amplitude 150 when a press is ignored
+  /// because a request still runs (requirement 2.36).
+  static HapticWaveform busyBuzz() => HapticWaveform(const [150], const [150]);
+
+  /// Ready pattern: 60 ms, 80 ms gap, 250 ms at amplitudes 180 and 255 once
+  /// the camera runs (requirement 2.37).
+  static HapticWaveform readyPattern() =>
+      HapticWaveform(const [60, 80, 250], const [180, 0, 255]);
+
   /// Category_Prefix pattern. [TactileCategory.label] and
   /// [TactileCategory.general] have no prefix (empty waveform).
   static HapticWaveform categoryPrefix(TactileCategory category) {

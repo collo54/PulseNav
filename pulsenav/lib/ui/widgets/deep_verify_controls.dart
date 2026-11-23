@@ -22,6 +22,8 @@ class DeepVerifyButton extends ConsumerWidget {
       label: 'Deep Verify',
       icon: deepBusy ? Icons.hourglass_top : Icons.manage_search,
       edgeAction: true,
+      fullWidth: true,
+      selected: deepBusy,
       stateText: deepBusy ? 'Verifying' : (busy ? 'Busy' : 'Ready'),
       onPressed: busy
           ? null

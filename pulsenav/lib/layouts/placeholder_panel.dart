@@ -22,10 +22,10 @@ class PlaceholderPanel extends StatelessWidget {
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
           color: palette.surface,
-          borderRadius: AppSpacing.borderRadiusLg,
-          border: Border.all(color: palette.borderSubtle),
+          borderRadius: AppSpacing.borderRadiusMd,
+          border: Border.all(color: palette.hairline),
         ),
-        child: Text(label, style: TextStyle(color: palette.textSecondary)),
+        child: Text(label, style: TextStyle(color: palette.inkSecondary)),
       ),
     );
   }

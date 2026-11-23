@@ -33,9 +33,9 @@ class MorseTiming {
   final bool wordBoundaryThudEnabled;
 
   const MorseTiming({
-    this.unitMs = 80,
+    this.unitMs = 250,
     this.intraCharGapMultiplier = 1.0,
-    this.interLetterGapMultiplier = 3.0,
+    this.interLetterGapMultiplier = 6.0,
     this.wordGapMultiplier = 7.0,
     this.dotAmplitude = 220,
     this.dashAmplitude = 255,
