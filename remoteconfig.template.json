@@ -1,0 +1,13 @@
+{
+  "parameters": {
+    "morse_unit_ms": { "defaultValue": { "value": "80" }, "valueType": "NUMBER" },
+    "morse_min_perceptible_ms": { "defaultValue": { "value": "60" }, "valueType": "NUMBER" },
+    "enable_cloud_fallback": { "defaultValue": { "value": "true" }, "valueType": "BOOLEAN" },
+    "max_distilled_words": { "defaultValue": { "value": "2" }, "valueType": "NUMBER" },
+    "alignment_tick_interval_ms": { "defaultValue": { "value": "400" }, "valueType": "NUMBER" },
+    "learning_block_pass_rate": { "defaultValue": { "value": "1.0" }, "valueType": "NUMBER" },
+    "cloud_fallback_model": { "defaultValue": { "value": "gemini-3.5-flash-lite" }, "valueType": "STRING" },
+    "deep_verify_model": { "defaultValue": { "value": "gemini-4-hydrogen" }, "valueType": "STRING" },
+    "ai_inference_mode": { "defaultValue": { "value": "PREFER_ON_DEVICE" }, "valueType": "STRING" }
+  }
+}

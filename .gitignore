@@ -1,0 +1,40 @@
+# Root ignore file for the workspace. The Flutter app has its own pulsenav/.gitignore.
+
+# Firebase client config for the active project
+**/google-services.json
+**/GoogleService-Info.plist
+**/firebase_options.dart
+
+# Credentials and service accounts. Never commit these.
+**/*service-account*.json
+**/*serviceAccount*.json
+**/*adminsdk*.json
+**/*credentials*.json
+.env
+.env.*
+*.pem
+*.p12
+*.jks
+*.keystore
+key.properties
+
+# App Check debug tokens
+*.token
+*debug-token*
+*debug_token*
+
+# Firebase CLI local state, caches and logs
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+ui-debug.log
+database-debug.log
+pubsub-debug.log
+emulator-data/
+
+# Local machine paths
+**/local.properties
+
+# Downloaded model binary (see pulsenav/README.md)
+**/hand_landmarker.task

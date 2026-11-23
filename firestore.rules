@@ -1,0 +1,347 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (matches the toJson() of lib/datamodels/*.dart)
+// ===============================================================
+//
+// All timestamps are written by the app as ISO-8601 strings (isoUtc), not as
+// Firestore timestamps. Enum values are written as Dart enum names.
+//
+// users/{uid}                              UserProfile (not written by the app yet)
+//   uid, displayName?, isAnonymous, visionHearingProfile, pairedCaregiverUid?,
+//   onboardingDrillCompleted, createdAt, lastActiveAt
+// users/{uid}/settings/tactile_prefs       TactilePreferences (all 10 fields)
+// users/{uid}/learning/morse_profile       MorseLearningProfile. All 9 fields are
+//                                          optional per write because
+//                                          writeAdaptiveDeck merges only
+//                                          adaptiveFocusLetters.
+// users/{uid}/scan_sessions/{id}           ScanSessionRecord (16 fields). Later
+//                                          updates only change replayCount.
+// users/{uid}/drill_attempts/{id}          DrillAttempt (12 fields)
+// users/{uid}/practice_decks/{id}          PracticeDeck (8 fields)
+// users/{uid}/weekly_summaries/{weekId}    WeeklySummary (6 fields)
+// shared_decks/{code}                      PracticeDeck (8 fields) + creatorUid.
+//                                          code = 6 chars of
+//                                          ABCDEFGHJKMNPQRSTUVWXYZ23456789 and
+//                                          equals the shareCode field.
+//
+// Limits that need a loop (every element of a list) are only checked for
+// shared_decks prompts (unrolled to 20 entries). Other lists get a size cap.
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Anonymous sign-in counts as signed in.
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function hasOnlyKeys(d, keys) {
+      return d.keys().hasOnly(keys);
+    }
+
+    function hasAllKeys(d, keys) {
+      return d.keys().hasAll(keys);
+    }
+
+    // string within 0..max characters
+    function str(v, max) {
+      return v is string && v.size() <= max;
+    }
+
+    // string or null within 0..max characters
+    function strOrNull(v, max) {
+      return v == null || str(v, max);
+    }
+
+    function intIn(v, lo, hi) {
+      return v is int && v >= lo && v <= hi;
+    }
+
+    function numIn(v, lo, hi) {
+      return v is number && v >= lo && v <= hi;
+    }
+
+    function strList(v, maxItems) {
+      return v is list && v.size() <= maxItems;
+    }
+
+    // Optional key `k` of `d` passes check `ok` (used for merge-written docs).
+    function absent(d, k) {
+      return !(k in d.keys());
+    }
+
+    // ===============================================================
+    // Domain Validators (used on BOTH create and update)
+    // ===============================================================
+
+    function validUserProfile(d, uid) {
+      return hasOnlyKeys(d, ['uid', 'displayName', 'isAnonymous',
+               'visionHearingProfile', 'pairedCaregiverUid',
+               'onboardingDrillCompleted', 'createdAt', 'lastActiveAt'])
+        && hasAllKeys(d, ['uid', 'isAnonymous', 'createdAt', 'lastActiveAt'])
+        && d.uid == uid
+        && (absent(d, 'displayName') || strOrNull(d.displayName, 100))
+        && d.isAnonymous is bool
+        && (absent(d, 'visionHearingProfile') || str(d.visionHearingProfile, 40))
+        && (absent(d, 'pairedCaregiverUid') || strOrNull(d.pairedCaregiverUid, 128))
+        && (absent(d, 'onboardingDrillCompleted') || d.onboardingDrillCompleted is bool)
+        && str(d.createdAt, 40)
+        && str(d.lastActiveAt, 40);
+    }
+
+    function validTactilePrefs(d) {
+      return hasOnlyKeys(d, ['morseUnitMs', 'intraCharGapMultiplier',
+               'interLetterGapMultiplier', 'wordGapMultiplier', 'dotAmplitude',
+               'dashAmplitude', 'wordBoundaryThudEnabled',
+               'alignmentHapticsEnabled', 'categoryPrefixEnabled', 'themeMode'])
+        && hasAllKeys(d, ['morseUnitMs', 'intraCharGapMultiplier',
+               'interLetterGapMultiplier', 'wordGapMultiplier', 'dotAmplitude',
+               'dashAmplitude', 'wordBoundaryThudEnabled',
+               'alignmentHapticsEnabled', 'categoryPrefixEnabled', 'themeMode'])
+        && intIn(d.morseUnitMs, 60, 250)
+        && numIn(d.intraCharGapMultiplier, 0, 20)
+        && numIn(d.interLetterGapMultiplier, 3, 6)
+        && numIn(d.wordGapMultiplier, 7, 10)
+        && intIn(d.dotAmplitude, 100, 255)
+        && intIn(d.dashAmplitude, 120, 255)
+        && d.wordBoundaryThudEnabled is bool
+        && d.alignmentHapticsEnabled is bool
+        && d.categoryPrefixEnabled is bool
+        && d.themeMode in ['light', 'dark', 'highContrast'];
+    }
+
+    // Each field is optional so the merge write of adaptiveFocusLetters passes.
+    function validMorseProfile(d) {
+      return hasOnlyKeys(d, ['curriculumOrder', 'currentBlockIndex',
+               'currentPhase', 'unlockedLetters', 'letterStats',
+               'confusionMatrix', 'completedSentences', 'adaptiveFocusLetters',
+               'totalPracticeSeconds'])
+        && (absent(d, 'curriculumOrder') || strList(d.curriculumOrder, 26))
+        && (absent(d, 'currentBlockIndex') || intIn(d.currentBlockIndex, 0, 8))
+        && (absent(d, 'currentPhase')
+              || d.currentPhase in ['introduce', 'practice', 'blockTest', 'repetitionPhase'])
+        && (absent(d, 'unlockedLetters') || strList(d.unlockedLetters, 26))
+        && (absent(d, 'letterStats')
+              || (d.letterStats is map && d.letterStats.size() <= 36))
+        && (absent(d, 'confusionMatrix')
+              || (d.confusionMatrix is map && d.confusionMatrix.size() <= 36))
+        && (absent(d, 'completedSentences') || strList(d.completedSentences, 1000))
+        && (absent(d, 'adaptiveFocusLetters') || strList(d.adaptiveFocusLetters, 26))
+        && (absent(d, 'totalPracticeSeconds')
+              || (d.totalPracticeSeconds is int && d.totalPracticeSeconds >= 0));
+    }
+
+    function validScanSession(d, id) {
+      return hasOnlyKeys(d, ['id', 'readingMode', 'rawOcrSnippet',
+               'distilledText', 'morsePreview', 'category', 'confidence',
+               'inferenceSource', 'modelId', 'inferenceMode', 'onDeviceStatus',
+               'escalationReason', 'latencyMs', 'wasOffline', 'replayCount',
+               'createdAt'])
+        && hasAllKeys(d, ['id', 'readingMode', 'rawOcrSnippet',
+               'distilledText', 'morsePreview', 'category', 'confidence',
+               'inferenceSource', 'modelId', 'inferenceMode', 'onDeviceStatus',
+               'escalationReason', 'latencyMs', 'wasOffline', 'replayCount',
+               'createdAt'])
+        && d.id == id
+        && d.readingMode in ['spell', 'smartGlance']
+        && str(d.rawOcrSnippet, 500)
+        && str(d.distilledText, 200)
+        && str(d.morsePreview, 1000)
+        && d.category in ['label', 'price', 'dosage', 'room', 'hazard', 'general']
+        && numIn(d.confidence, 0, 1)
+        && d.inferenceSource in ['onDevice', 'inCloud', 'deepVerifyCloud', 'deterministicFallback']
+        && str(d.modelId, 100)
+        && str(d.inferenceMode, 40)
+        && d.onDeviceStatus in ['AVAILABLE', 'DOWNLOADABLE', 'DOWNLOADING', 'UNAVAILABLE']
+        && str(d.escalationReason, 60)
+        && d.latencyMs is int && d.latencyMs >= 0
+        && d.wasOffline is bool
+        && d.replayCount is int && d.replayCount >= 0
+        && str(d.createdAt, 40);
+    }
+
+    function validDrillAttempt(d, id) {
+      return hasOnlyKeys(d, ['id', 'deckId', 'drillType', 'expectedText',
+               'respondedText', 'isExactMatch', 'normalizedLevenshtein',
+               'wordLength', 'responseDurationMs', 'playbackReplays',
+               'unitMsUsed', 'timestamp'])
+        && hasAllKeys(d, ['id', 'deckId', 'drillType', 'expectedText',
+               'respondedText', 'isExactMatch', 'normalizedLevenshtein',
+               'wordLength', 'responseDurationMs', 'playbackReplays',
+               'unitMsUsed', 'timestamp'])
+        && d.id == id
+        && str(d.deckId, 128)
+        && d.drillType in ['quickstart', 'blockLetter', 'repetition',
+             'wordRecognition', 'sentenceExercise', 'touchPlayback']
+        && str(d.expectedText, 500)
+        && str(d.respondedText, 500)
+        && d.isExactMatch is bool
+        && numIn(d.normalizedLevenshtein, 0, 1)
+        && d.wordLength is int && d.wordLength >= 0
+        && d.responseDurationMs is int && d.responseDurationMs >= 0
+        && d.playbackReplays is int && d.playbackReplays >= 0
+        && d.unitMsUsed is int && d.unitMsUsed >= 0
+        && str(d.timestamp, 40);
+    }
+
+    // PracticeDeck fields shared by users/{uid}/practice_decks and
+    // shared_decks. `maxPrompts` is 50 for personal decks, 20 for shared.
+    function validDeckFields(d, maxPrompts) {
+      return d.id is string && d.id.size() <= 128
+        && str(d.title, 100)
+        && str(d.description, 500)
+        && d.prompts is list && d.prompts.size() >= 1 && d.prompts.size() <= maxPrompts
+        && strList(d.targetLetters, 36)
+        && d.sourceType in ['builtIn', 'caregiverCurated', 'aiAdaptive', 'touchRecorded']
+        && strOrNull(d.shareCode, 16)
+        && str(d.updatedAt, 40);
+    }
+
+    function validPracticeDeck(d, id) {
+      return hasOnlyKeys(d, ['id', 'title', 'description', 'prompts',
+               'targetLetters', 'sourceType', 'shareCode', 'updatedAt'])
+        && hasAllKeys(d, ['id', 'title', 'description', 'prompts',
+               'targetLetters', 'sourceType', 'shareCode', 'updatedAt'])
+        && d.id == id
+        && validDeckFields(d, 50);
+    }
+
+    function validWeeklySummary(d, weekId) {
+      return hasOnlyKeys(d, ['weekId', 'avgResponseLatencyMs',
+               'accuracyTwoLetterPct', 'accuracyThreeLetterPct',
+               'levenshteinTrend', 'attemptCount'])
+        && hasAllKeys(d, ['weekId', 'avgResponseLatencyMs',
+               'accuracyTwoLetterPct', 'accuracyThreeLetterPct',
+               'levenshteinTrend', 'attemptCount'])
+        && d.weekId == weekId
+        && d.weekId.size() <= 16
+        && d.avgResponseLatencyMs is number && d.avgResponseLatencyMs >= 0
+        && numIn(d.accuracyTwoLetterPct, 0, 100)
+        && numIn(d.accuracyThreeLetterPct, 0, 100)
+        && numIn(d.levenshteinTrend, -1, 1)
+        && d.attemptCount is int && d.attemptCount >= 0;
+    }
+
+    // ---- shared_decks prompt validation (requirement 9.8, 9.12) ----
+    // Rules have no loops, so the 20 allowed indexes are unrolled. A prompt is
+    // 1 to 3 words of A-Z and 0-9 separated by single spaces.
+    function okAt(p, i) {
+      return p.size() <= i
+        || (p[i] is string
+            && p[i].size() <= 100
+            && p[i].matches('^[A-Z0-9]+( [A-Z0-9]+){0,2}$'));
+    }
+
+    function validPromptStrings(p) {
+      return okAt(p, 0) && okAt(p, 1) && okAt(p, 2) && okAt(p, 3)
+        && okAt(p, 4) && okAt(p, 5) && okAt(p, 6) && okAt(p, 7)
+        && okAt(p, 8) && okAt(p, 9) && okAt(p, 10) && okAt(p, 11)
+        && okAt(p, 12) && okAt(p, 13) && okAt(p, 14) && okAt(p, 15)
+        && okAt(p, 16) && okAt(p, 17) && okAt(p, 18) && okAt(p, 19);
+    }
+
+    function validSharedDeck(d, code) {
+      return hasOnlyKeys(d, ['id', 'title', 'description', 'prompts',
+               'targetLetters', 'sourceType', 'shareCode', 'updatedAt',
+               'creatorUid'])
+        && hasAllKeys(d, ['id', 'title', 'description', 'prompts',
+               'targetLetters', 'sourceType', 'shareCode', 'updatedAt',
+               'creatorUid'])
+        && d.shareCode == code
+        && validDeckFields(d, 20)
+        && validPromptStrings(d.prompts);
+    }
+
+    function validShareCode(code) {
+      return code.matches('^[A-HJKMNP-Z2-9]{6}$');
+    }
+
+    // ===============================================================
+    // users/{uid}: owner only (anonymous users included)
+    // ===============================================================
+
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && validUserProfile(request.resource.data, uid);
+
+      match /settings/tactile_prefs {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && validTactilePrefs(request.resource.data);
+      }
+
+      match /learning/morse_profile {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && validMorseProfile(request.resource.data);
+      }
+
+      match /scan_sessions/{id} {
+        allow read, delete: if isOwner(uid);
+        // The update rule also covers the replayCount-only update: the merged
+        // document is validated in full, and no other field may change.
+        allow create: if isOwner(uid)
+          && validScanSession(request.resource.data, id);
+        allow update: if isOwner(uid)
+          && validScanSession(request.resource.data, id)
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['replayCount']);
+      }
+
+      match /drill_attempts/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && validDrillAttempt(request.resource.data, id);
+      }
+
+      match /practice_decks/{id} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && validPracticeDeck(request.resource.data, id);
+      }
+
+      match /weekly_summaries/{weekId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && validWeeklySummary(request.resource.data, weekId);
+      }
+    }
+
+    // ===============================================================
+    // shared_decks/{code}: readable by signed-in users who know the code
+    // ===============================================================
+
+    match /shared_decks/{code} {
+      // get only: a signed-in user must know the code. No listing.
+      allow get: if signedIn();
+      allow list: if false;
+
+      allow create: if signedIn()
+        && validShareCode(code)
+        && request.resource.data.creatorUid == request.auth.uid
+        && validSharedDeck(request.resource.data, code);
+
+      // Republishing with the same code is an update by the creator.
+      allow update: if signedIn()
+        && resource.data.creatorUid == request.auth.uid
+        && request.resource.data.creatorUid == resource.data.creatorUid
+        && validSharedDeck(request.resource.data, code);
+
+      allow delete: if signedIn()
+        && resource.data.creatorUid == request.auth.uid;
+    }
+
+    // Everything else is denied by default.
+  }
+}

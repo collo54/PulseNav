@@ -1,0 +1,129 @@
+package com.pulsenav.app.bridge
+
+/**
+ * Pure validation of MethodChannel arguments. Returns Ok with normalized args (ints as Int,
+ * doubles as Double, lists as List<Int>) or Invalid with a reason. No side effects.
+ */
+object ArgValidator {
+    sealed interface Result {
+        data class Ok(val args: Map<String, Any?>) : Result
+        data class Invalid(val reason: String) : Result
+    }
+
+    private val INFERENCE_MODES = setOf("PREFER_ON_DEVICE", "ONLY_ON_DEVICE", "PREFER_IN_CLOUD", "ONLY_IN_CLOUD")
+    private val READING_MODES = setOf("spell", "glance")
+
+    private fun invalid(reason: String): Result = Result.Invalid(reason)
+
+    private fun asInt(v: Any?): Int? = when (v) {
+        is Int -> v
+        is Long -> if (v in Int.MIN_VALUE.toLong()..Int.MAX_VALUE.toLong()) v.toInt() else null
+        is Short -> v.toInt()
+        is Byte -> v.toInt()
+        else -> null
+    }
+
+    private fun asLong(v: Any?): Long? = when (v) {
+        is Int -> v.toLong()
+        is Long -> v
+        is Short -> v.toLong()
+        is Byte -> v.toLong()
+        else -> null
+    }
+
+    private fun asFiniteDouble(v: Any?): Double? = when (v) {
+        is Double -> if (v.isFinite()) v else null
+        is Float -> if (v.isFinite()) v.toDouble() else null
+        is Int -> v.toDouble()
+        is Long -> v.toDouble()
+        else -> null
+    }
+
+    fun pulseMorse(raw: Map<*, *>?): Result {
+        if (raw == null) return invalid("arguments missing")
+        val text = raw["text"] as? String ?: return invalid("text must be a String")
+        val unitMs = asInt(raw["unitMs"]) ?: return invalid("unitMs must be an int")
+        val charGap = asFiniteDouble(raw["charGapMultiplier"])
+            ?: return invalid("charGapMultiplier must be a finite number")
+        val wordGap = asFiniteDouble(raw["wordGapMultiplier"])
+            ?: return invalid("wordGapMultiplier must be a finite number")
+        val dotAmp = asInt(raw["dotAmplitude"]) ?: return invalid("dotAmplitude must be an int")
+        val dashAmp = asInt(raw["dashAmplitude"]) ?: return invalid("dashAmplitude must be an int")
+        val prefixRaw = raw["categoryPrefix"]
+        if (prefixRaw != null && prefixRaw !is String) return invalid("categoryPrefix must be a String or null")
+        return Result.Ok(
+            mapOf(
+                "text" to text,
+                "unitMs" to unitMs,
+                "charGapMultiplier" to charGap,
+                "wordGapMultiplier" to wordGap,
+                "dotAmplitude" to dotAmp,
+                "dashAmplitude" to dashAmp,
+                "categoryPrefix" to (prefixRaw as String?),
+            )
+        )
+    }
+
+    fun pulseRawWaveform(raw: Map<*, *>?): Result {
+        if (raw == null) return invalid("arguments missing")
+        val timingsRaw = raw["timings"] as? List<*> ?: return invalid("timings must be a List")
+        val ampsRaw = raw["amplitudes"] as? List<*> ?: return invalid("amplitudes must be a List")
+        if (timingsRaw.size != ampsRaw.size) return invalid("timings and amplitudes must have equal length")
+        val timings = ArrayList<Long>(timingsRaw.size)
+        for (t in timingsRaw) {
+            val v = asLong(t) ?: return invalid("timings must contain only ints")
+            if (v < 0) return invalid("timings must be non-negative")
+            timings.add(v)
+        }
+        val amps = ArrayList<Int>(ampsRaw.size)
+        for (a in ampsRaw) {
+            val v = asInt(a) ?: return invalid("amplitudes must contain only ints")
+            if (v !in 0..255) return invalid("amplitudes must be within 0..255")
+            amps.add(v)
+        }
+        return Result.Ok(mapOf("timings" to timings.toList(), "amplitudes" to amps.toList()))
+    }
+
+    fun setReadingMode(raw: Map<*, *>?): Result {
+        if (raw == null) return invalid("arguments missing")
+        val mode = raw["mode"] as? String ?: return invalid("mode must be a String")
+        if (mode !in READING_MODES) return invalid("mode must be spell or glance")
+        return Result.Ok(mapOf("mode" to mode))
+    }
+
+    fun runSmartGlance(raw: Map<*, *>?): Result {
+        if (raw == null) return invalid("arguments missing")
+        val useCloud = raw["useCloudFallback"] as? Boolean ?: return invalid("useCloudFallback must be a bool")
+        val maxWords = asInt(raw["maxWords"]) ?: return invalid("maxWords must be an int")
+
+        val deepRaw = raw["deepVerify"]
+        if (deepRaw != null && deepRaw !is Boolean) return invalid("deepVerify must be a bool")
+        val cloudModel = raw["cloudModel"]
+        if (cloudModel != null && cloudModel !is String) return invalid("cloudModel must be a String")
+
+        val mode = raw["inferenceMode"]
+        if (mode != null && (mode !is String || mode !in INFERENCE_MODES)) {
+            return invalid("inferenceMode must be one of $INFERENCE_MODES")
+        }
+        val override = raw["inferenceModeOverride"]
+        if (override != null && (override !is String || override !in INFERENCE_MODES)) {
+            return invalid("inferenceModeOverride must be one of $INFERENCE_MODES")
+        }
+        return Result.Ok(
+            mapOf(
+                "useCloudFallback" to useCloud,
+                "maxWords" to maxWords,
+                "deepVerify" to ((deepRaw as Boolean?) ?: false),
+                "cloudModel" to (cloudModel as String?),
+                "inferenceMode" to (mode as String?),
+                "inferenceModeOverride" to (override as String?),
+            )
+        )
+    }
+
+    fun setVolumeKeysActive(raw: Map<*, *>?): Result {
+        if (raw == null) return invalid("arguments missing")
+        val active = raw["active"] as? Boolean ?: return invalid("active must be a bool")
+        return Result.Ok(mapOf("active" to active))
+    }
+}

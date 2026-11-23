@@ -1,0 +1,9 @@
+﻿{
+  "mcpServers": {
+    "firebase": {
+      "command": "firebase",
+      "args": ["mcp"],
+      "disabled": false
+    }
+  }
+}
