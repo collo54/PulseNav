@@ -50,3 +50,15 @@
 # OnDeviceErrorClassifier reads the AICore error code by reflection
 -keep class com.google.mlkit.genai.common.GenAiException { public int getErrorCode(); }
 -dontwarn com.google.mlkit.genai.common.**
+# MediaPipe Tasks (HandLandmarker): JNI and protobuf reflection need unrenamed classes in release
+-keep class com.google.mediapipe.** { *; }
+-dontwarn com.google.mediapipe.**
+# Protobuf used by MediaPipe graph/options serialization (reflective field access)
+-keep class com.google.protobuf.** { *; }
+-dontwarn com.google.protobuf.**
+# Optional compile-time-only deps referenced by MediaPipe
+# Flogger (MediaPipe logging) finds its caller by class name on the stack; renaming throws 'no caller found on the stack'
+-keep class com.google.common.flogger.** { *; }
+-dontwarn com.google.common.flogger.**
+-dontwarn com.google.auto.value.**
+-dontwarn javax.lang.model.**

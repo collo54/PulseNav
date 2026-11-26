@@ -1,4 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,7 +10,8 @@ import 'ui/primary_navigation_shell.dart';
 import 'ui/screens/initialization_screen.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  WidgetsBinding widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
+  FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
   String? firebaseError;
   try {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
@@ -21,7 +23,9 @@ Future<void> main() async {
       overrides: [firebaseInitErrorProvider.overrideWithValue(firebaseError)],
       child: const PulseNavApp(),
     ),
+    
   );
+  FlutterNativeSplash.remove();
 }
 
 class PulseNavApp extends ConsumerWidget {

@@ -8,6 +8,7 @@ import android.graphics.Matrix
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import android.util.Size
 import android.view.OrientationEventListener
 import androidx.camera.core.CameraSelector
@@ -185,7 +186,8 @@ class FingerOcrAnalyzer(
                     }
                     startOrientationListener()
                     true
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    logFailure("camera bind", e)
                     false
                 }
             }
@@ -194,7 +196,8 @@ class FingerOcrAnalyzer(
                 return false
             }
             true
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            logFailure("start", e)
             stop()
             false
         }
@@ -642,8 +645,23 @@ class FingerOcrAnalyzer(
             .setNumHands(1)
             .build()
         HandLandmarker.createFromOptions(context, options)
-    } catch (_: Throwable) {
+    } catch (e: Throwable) {
+        logFailure("createLandmarker", e)
         null
+    }
+
+    /** One diagnostic line: step, throwable class and message only. */
+    private fun logFailure(step: String, e: Throwable) {
+        try {
+            Log.w("PulseNavVision", "$step failed: ${e.javaClass.name}: ${e.message}")
+            var c = e.cause
+            var depth = 0
+            while (c != null && depth < 4) {
+                Log.w("PulseNavVision", "$step caused by: ${c.javaClass.name}: ${c.message}")
+                c = c.cause
+                depth++
+            }
+        } catch (_: Throwable) {}
     }
 
     private suspend fun awaitProvider(): ProcessCameraProvider =

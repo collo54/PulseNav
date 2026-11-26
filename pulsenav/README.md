@@ -20,10 +20,11 @@ PulseNav is an offline-first Point-to-Read app for Deafblind users on a standard
 10. [The `aiBackend` Gradle property](#the-aibackend-gradle-property)
 11. [Switch the Firebase project](#switch-the-firebase-project)
 12. [Switching back from the lab project](#switching-back-from-the-lab-project)
-13. [Project structure](#project-structure)
-14. [Accessibility stance](#accessibility-stance)
-15. [Visual design](#visual-design)
-16. [License](#license)
+13. [Distributing the APK outside Google Play](#distributing-the-apk-outside-google-play)
+14. [Project structure](#project-structure)
+15. [Accessibility stance](#accessibility-stance)
+16. [Visual design](#visual-design)
+17. [License](#license)
 
 ## Prerequisites and setup
 
@@ -289,7 +290,7 @@ To go back to the default, remove the line or the environment variable (or set `
 
 ## Switch the Firebase project
 
-Switching projects (for example from a lab project to a personal project) needs these steps and no code change beyond the `aiBackend` property:
+PulseNav now uses the personal Firebase project `pulse-nav` (Gemini Developer API, `aiBackend=googleAI`); the workspace `.firebaserc` default is `pulse-nav`. Switching to another project needs these steps and no code change beyond the `aiBackend` property:
 
 1. In the new project's Firebase console, register the Android app `com.pulsenav.app`. Add the debug SHA-256 fingerprint (and the release one for release builds).
 2. Download `google-services.json` and replace `android/app/google-services.json`. The file is git-ignored.
@@ -312,7 +313,7 @@ Switching projects (for example from a lab project to a personal project) needs 
 
 ## Switching back from the lab project
 
-The temporary lab project (`aiBackend=vertexAI`, Agent Platform) is short-lived. When its credits end, move back to the personal Gemini Developer API project by following task 7.23 in `.kiro/specs/pulsenav-tactile-reader/tasks.md`. In short: switch the Firebase project as above, register the debug and release SHA-256 fingerprints, register the App Check debug token and enable enforcement, redeploy the Firestore rules, remove any `aiBackend=vertexAI` override, rebuild, and confirm `aiBackend=googleAI` in Logcat.
+The temporary lab project (`aiBackend=vertexAI`, Agent Platform) was short-lived and its credits have ended. The app has moved to the personal `pulse-nav` project (task 7.23 in `.kiro/specs/pulsenav-tactile-reader/tasks.md`). If you ever need to repeat the move, in short: switch the Firebase project as above, register the debug and release SHA-256 fingerprints, register the App Check debug token and enable enforcement, redeploy the Firestore rules, remove any `aiBackend=vertexAI` override, rebuild, and confirm `aiBackend=googleAI` in Logcat.
 
 ## Remote Config template
 
@@ -321,12 +322,56 @@ The temporary lab project (`aiBackend=vertexAI`, Agent Platform) is short-lived.
 Deploy from the workspace root (set `$env:CI="true"` in PowerShell for a non-interactive run):
 
 ```text
-firebase deploy --only remoteconfig --project fbailogic26vrt-3039
+firebase deploy --only remoteconfig --project pulse-nav
 ```
 
 Why it differs: on the Redmi Note 14, Smart Glance with `gemini-3.5-flash-lite` took about 1.7 s, against 2.5 to 10+ s with `gemini-3.8-flash`.
 
 To revert, set `cloud_fallback_model` back to `gemini-3.8-flash` in `remoteconfig.template.json` and deploy again with the same command. Deleting the key has the same effect, because the app falls back to the compiled default. `test/services/remote_config_template_test.dart` checks the template against `AppRemoteConfig`.
+
+## Distributing the APK outside Google Play
+
+### Which APK to publish
+
+Build from `pulsenav/`:
+
+```powershell
+flutter build apk --release --split-per-abi
+```
+
+The files are in `build/app/outputs/flutter-apk/`:
+
+- `app-arm64-v8a-release.apk`: publish this one. It fits almost all current phones.
+- `app-armeabi-v7a-release.apk`: publish it as well for older 32-bit phones.
+
+### How judges install it
+
+1. Download the APK on the phone.
+2. Allow installs from unknown sources for the browser or file manager that opens it (Android asks on first install).
+3. If an earlier PulseNav build is installed, uninstall it first. Android refuses to update an app signed with a different key, and debug builds use a different key from release builds.
+4. Open the APK and install it.
+5. Grant the camera permission on first launch.
+6. The Reader opens in Smart Glance mode. Volume Up runs Smart Glance and Volume Down runs Deep Verify.
+
+### Device requirement
+
+The AI reads need App Check to pass Play Integrity with the "device integrity" verdict. Most retail phones with Google Play services meet it. Rooted phones, custom ROMs and emulators fail App Check, so AI reads return the offline fallback there. The camera, OCR and Morse output still work.
+
+### Release signing
+
+- Release builds are signed with `android/pulsenav-release.jks`, configured by `android/key.properties`. Both files are gitignored.
+- Back up both files outside the repository (for example in a password manager). If you lose them, the app gets a new signing identity: users must uninstall before installing, and the Firebase and Play Integrity fingerprints must be registered again.
+- Without `key.properties` (fresh clone, CI) the release build falls back to the debug key and prints a Gradle warning. Do not distribute that build.
+
+### App Check settings
+
+- Firebase AI Logic: enforcement is on. Release builds use Play Integrity; debug builds use debug tokens (see [Register an App Check debug token](#register-an-app-check-debug-token)).
+- Cloud Firestore and Remote Config: enforcement is off. The Firestore rules restrict each user to their own data.
+- Revoke development debug tokens in the Firebase console after judging.
+
+### R8 keep rules
+
+`android/app/proguard-rules.pro` keeps the MediaPipe, protobuf and Flogger classes (and suppresses warnings for autovalue and `javax.lang.model`). Keep these rules. Without them R8 strips classes the hand-landmark model needs, and the release camera shows "Camera unavailable" even though debug builds work.
 
 ## Project structure
 

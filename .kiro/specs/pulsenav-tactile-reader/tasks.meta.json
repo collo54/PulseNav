@@ -1074,6 +1074,58 @@
         "chatSessionId": "sess_c08368fc-ab19-4b17-9502-5da5a4a630c6",
         "timestamp": 1795467719875
       }
+    ],
+    "7.23 Move PulseNav from the expired lab project to the personal Firebase project `pulse-nav` (Gemini Developer API)": [
+      {
+        "executionId": "275c01e2-627b-430d-8990-09e3e4458fb1",
+        "chatSessionId": "sess_c08368fc-ab19-4b17-9502-5da5a4a630c6",
+        "timestamp": 1795627682940
+      },
+      {
+        "executionId": "275c01e2-627b-430d-8990-09e3e4458fb1",
+        "chatSessionId": "sess_c08368fc-ab19-4b17-9502-5da5a4a630c6",
+        "timestamp": 1795627800737
+      },
+      {
+        "executionId": "08bc9a15-51ad-4114-a5b9-0bc4b87e5071",
+        "chatSessionId": "sess_c08368fc-ab19-4b17-9502-5da5a4a630c6",
+        "timestamp": 1795645773480
+      },
+      {
+        "executionId": "08bc9a15-51ad-4114-a5b9-0bc4b87e5071",
+        "chatSessionId": "sess_c08368fc-ab19-4b17-9502-5da5a4a630c6",
+        "timestamp": 1795645833126
+      },
+      {
+        "executionId": "08bc9a15-51ad-4114-a5b9-0bc4b87e5071",
+        "chatSessionId": "sess_c08368fc-ab19-4b17-9502-5da5a4a630c6",
+        "timestamp": 1795645849345
+      },
+      {
+        "executionId": "08bc9a15-51ad-4114-a5b9-0bc4b87e5071",
+        "chatSessionId": "sess_c08368fc-ab19-4b17-9502-5da5a4a630c6",
+        "timestamp": 1795645908512
+      },
+      {
+        "executionId": "08bc9a15-51ad-4114-a5b9-0bc4b87e5071",
+        "chatSessionId": "sess_c08368fc-ab19-4b17-9502-5da5a4a630c6",
+        "timestamp": 1795645923830
+      },
+      {
+        "executionId": "45e9272b-c8dd-4118-afd4-02dcb06cf2cd",
+        "chatSessionId": "sess_c08368fc-ab19-4b17-9502-5da5a4a630c6",
+        "timestamp": 1795646137773
+      },
+      {
+        "executionId": "36ee453e-91e1-4036-9840-4b82ff8cc48d",
+        "chatSessionId": "sess_c08368fc-ab19-4b17-9502-5da5a4a630c6",
+        "timestamp": 1795651748103
+      },
+      {
+        "executionId": "36ee453e-91e1-4036-9840-4b82ff8cc48d",
+        "chatSessionId": "sess_c08368fc-ab19-4b17-9502-5da5a4a630c6",
+        "timestamp": 1795651766916
+      }
     ]
   }
 }

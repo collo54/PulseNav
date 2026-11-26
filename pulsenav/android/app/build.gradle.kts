@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -12,6 +14,14 @@ plugins {
 val aiBackend: String = (project.findProperty("aiBackend") as String?)
     ?.takeIf { it == "googleAI" || it == "vertexAI" }
     ?: "googleAI"
+
+// Release signing: android/key.properties (gitignored) points at the upload keystore.
+val keyPropertiesFile = rootProject.file("key.properties")
+val keyProperties = Properties()
+if (keyPropertiesFile.exists()) {
+    keyPropertiesFile.inputStream().use { stream -> keyProperties.load(stream) }
+}
+val hasReleaseKeystore = keyPropertiesFile.exists()
 
 android {
     namespace = "com.pulsenav.app"
@@ -43,17 +53,31 @@ android {
         buildConfig = true
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                keyAlias = keyProperties.getProperty("keyAlias")
+                keyPassword = keyProperties.getProperty("keyPassword")
+                storeFile = file(keyProperties.getProperty("storeFile"))
+                storePassword = keyProperties.getProperty("storePassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.warn("key.properties not found: signing the release build with the DEBUG key. This APK must not be distributed.")
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

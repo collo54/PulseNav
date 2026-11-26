@@ -1,6 +1,7 @@
 {
   "projects": {
-    "default": "fbailogic26vrt-3039"
+    "default": "pulse-nav",
+    "lab": "fbailogic26vrt-3039"
   },
   "targets": {},
   "etags": {}

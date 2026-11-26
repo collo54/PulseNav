@@ -308,8 +308,12 @@ pulsenav-workspace/
 9. WHEN App_Check_Service.initialize() runs in Flutter, THE App_Check_Service SHALL activate App Check with the debug provider in debug builds and the Play Integrity provider in release builds. (REQ-03.3)
 10. THE PulseNav_App SHALL add `firebase-appcheck-debug` only to the debug build variant, so that release builds contain no debug provider.
 11. THE PulseNav_App SHALL contain no App Check debug tokens, production tokens or other secrets in any file tracked by Git. (REQ-03.3)
-12. THE PulseNav_App SHALL rely on App Check being enforced for Firebase AI Logic, Cloud Firestore and Remote Config, and IF an App Check token cannot be obtained, THEN THE Hybrid_Extractor SHALL treat cloud inference as unavailable and use the on-device or deterministic path.
+12. THE PulseNav_App SHALL rely on App Check enforcement being ON for Firebase AI Logic and OFF for Cloud Firestore and Remote Config, whose data is protected by the Security_Rules that limit each user to their own documents, until release builds pass Play Integrity. IF an App Check token cannot be obtained, THEN THE Hybrid_Extractor SHALL treat cloud inference as unavailable and use the on-device or deterministic path.
 13. WHILE the app runs a debug build, THE PulseNav_App SHALL work with Firebase AI Logic under App Check enforcement using a debug token registered in the Firebase console, so that judges can run the debug build.
+14. WHERE the build is a release build, THE PulseNav_App SHALL be signed with a dedicated release key read from `android/key.properties`, never with the debug key, and the release keystore and `key.properties` SHALL never be committed to Git.
+15. WHERE `android/key.properties` is absent, THE release build SHALL fall back to the debug signing config with a Gradle warning, and the resulting APK SHALL NOT be distributed.
+16. THE Firebase app registration SHALL list the SHA-1 and SHA-256 of the release key alongside the debug ones, and App Check SHALL register the Android app with the Play Integrity provider using the release SHA-256 and the off-Play settings: PLAY_RECOGNIZED not required, LICENSED not required, minimum device integrity level MEETS_DEVICE_INTEGRITY.
+17. WHEN a release APK installed from outside Google Play runs on a device that meets device integrity, THE PulseNav_App SHALL complete Smart Glance and Deep Verify under App Check enforcement without a debug token.
 
 ### Requirement 5: Firebase Remote Config
 

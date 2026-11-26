@@ -707,6 +707,30 @@ A judge can reproduce both rows of the table on one phone by switching the debug
 
 - Debug builds install `DebugAppCheckProviderFactory`. The first run prints a debug token in Logcat. The token is registered in the Firebase console under App Check, then Apps, then Manage debug tokens. With the token registered, Firebase AI Logic works under App Check enforcement in the debug build, and the route event reports `appCheckProvider: debug`. Release builds use Play Integrity.
 - The token is never committed. It is registered by hand, or pasted into the console from Logcat.
+
+#### Release signing and off-Play distribution
+
+The app is distributed as an APK from the owner's website for judges and is not published on Google Play. Release installs must still pass Play Integrity, because Firebase AI Logic requires App Check enforcement. The Play Integrity provider supports apps distributed outside Google Play (Firebase App Check documentation).
+
+- **Keystore files.** `pulsenav/android/pulsenav-release.jks` (alias `pulsenav`, RSA 2048, validity 10000 days, random password) and `pulsenav/android/key.properties`. Both are gitignored (`pulsenav/android/.gitignore`). The password is never printed in logs or chat and never committed.
+- **`key.properties` keys.** `storePassword`, `keyPassword`, `keyAlias`, `storeFile`.
+- **Signing config.** `android/app/build.gradle.kts` reads `key.properties` for the release `signingConfig`. If the file is absent (fresh clone, CI), the release build falls back to the debug signing config and prints a Gradle warning, so `flutter build apk --release` still works for contributors. An APK built through the fallback is never distributed.
+- **Debug builds** keep the debug key and the App Check debug provider. The debug token registered as `redmi-note-14` is for development only and is revoked after judging.
+- **SHA registration.** The release SHA-1 and SHA-256 (read with keytool) are added to the Firebase Android app next to the debug ones with `firebase apps:android:sha:create`, and `google-services.json` is downloaded again if it changes.
+- **Play Console link.** The owner creates the app entry with no store listing, release or review, and links the `pulse-nav` Cloud project under Release, App integrity, Play Integrity API.
+- **Play Integrity settings for App Check (exclusively outside Google Play):**
+
+| Setting | Value |
+| --- | --- |
+| PLAY_RECOGNIZED (app recognized by Play) | Not required |
+| LICENSED (app licensed by Play) | Not required |
+| Minimum device integrity level | Device integrity (MEETS_DEVICE_INTEGRITY) |
+| Token TTL | Default |
+
+- **APKs to publish.** Build with `flutter build apk --release --split-per-abi`. Publish `app-arm64-v8a-release.apk` for current phones and `app-armeabi-v7a-release.apk` for older phones.
+- **Backup.** The owner backs up the keystore and `key.properties` outside the repository, for example in a password manager. Losing them means a new signing identity: a new SHA registration in Firebase and Play Integrity, and every existing install must be uninstalled before a build signed with the new key can be installed.
+- **Enforcement.** Firebase AI Logic enforcement stays ON. Cloud Firestore and Remote Config App Check enforcement stay OFF for now, because the Security Rules already restrict each user to their own data. Enforcement for those two may be enabled later, once release builds pass Play Integrity.
+- **Fallback if App Check rejects the token.** If Play does not know the package yet, upload the build to the internal testing track for the owner only, with no publishing, then retry.
 - `pulsenav/README.md` (requirement 1.17) has these sections: the hybrid routing design with the diagram above, the routing decision table, how to register an App Check debug token step by step, how to read the Hybrid Routing Inspector and the `PulseNavHybrid` Logcat line (`adb logcat -s PulseNavHybrid`), the debug Inference_Mode override, the expected behavior table for a device without AICore support and a supported device, the `aiBackend` Gradle property (`googleAI` default, `vertexAI` for a temporary lab project), and the Firebase project switch steps (replace `google-services.json`, run `flutterfire configure`, register the App Check debug token, enable Firebase AI Logic with the Gemini Developer API).
 
 ## Components and Interfaces
