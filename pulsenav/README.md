@@ -1,6 +1,8 @@
 # PulseNav Tactile Reader Edition
 
-PulseNav is an offline-first Point-to-Read app for Deafblind users on a standard Android phone. The user points a finger at printed text. The app finds the word under the fingertip with on-device OCR, distills it to one or two short words, and delivers it as vibrotactile International Morse code.
+PulseNav is a text reader for people who are deafblind, including people who also cannot speak. It runs on a standard Android phone. The user points the phone camera at the text. A finger is optional. Volume Up runs Smart Glance, a quick check of clear printed text. It reads the whole camera frame, or the label-sized area above the fingertip when a finger is in view. Volume Down runs Deep Verify, for harder reads such as handwriting or dense print. It reads the whole frame with a stronger model. The result is a short summary delivered as vibrotactile International Morse code. The user needs no sight, no hearing and no speech. The app has no audio output and no voice input.
+
+The project overview is in the root [README](../README.md).
 
 - Flutter UI and state (Riverpod), Kotlin native pipeline (CameraX, MediaPipe Hand Landmarker, ML Kit Text Recognition, haptics).
 - Hybrid AI through Firebase AI Logic: the SDK decides per request whether Gemini Nano (on-device) or a Gemini cloud model answers.
@@ -247,7 +249,7 @@ Use this to check the cloud-fallback path on a phone without AICore.
 1. Complete [Prerequisites and setup](#prerequisites-and-setup) and [register the App Check debug token](#register-an-app-check-debug-token).
 2. Connect the phone with USB debugging on. Run `flutter run` (debug build) and keep `adb logcat -s PulseNavHybrid` open in a second terminal.
 3. Open the Live Reader and expand the Hybrid Routing Inspector. Confirm `onDeviceStatus` is `UNAVAILABLE` or `DOWNLOADING`.
-4. In Calibration, leave the mode on `PREFER_ON_DEVICE`. Point at clear printed text and trigger Smart Glance online.
+4. In Calibration, leave the mode on `PREFER_ON_DEVICE`. Point the camera at clear printed text (a finger is optional) and trigger Smart Glance online.
 5. Confirm the Logcat line shows `requestedMode=PREFER_ON_DEVICE`, `actualRoute=inCloud`, `cloudModel=gemini-3.8-flash`, `escalationReason=none`, `appCheck=debug` and `aiBackend=googleAI`, and that the inspector shows CLOUD. Confirm the app plays the Morse result and no error reaches the screen.
 6. Turn on airplane mode and trigger Smart Glance again. Confirm `actualRoute=deterministicFallback` and `escalationReason=offline`. Turn airplane mode off.
 7. Trigger Deep Verify online and confirm `actualRoute=deepVerifyCloud` and `escalationReason=deepVerify`.
@@ -408,7 +410,7 @@ Workspace root (one level above `pulsenav/`): `firebase.json`, `firestore.rules`
 
 ## Accessibility stance
 
-PulseNav is Morse-only and has no audio output. It does not use text-to-speech, sound effects or audio plugins, because the target users are Deafblind. All feedback is vibrotactile Morse and haptic patterns, plus visual status for caregivers and partially sighted users.
+PulseNav is Morse-only and has no audio output. It does not use text-to-speech, sound effects or audio plugins, because the target users are deafblind. The app has no voice input either. The user works with the volume keys and needs no finger in view. All feedback is vibrotactile Morse and haptic patterns, plus visual status for caregivers and partially sighted users.
 
 - Every interactive control has at least a 56x56dp hit area (72dp high for edge-anchored primary actions), a full `Semantics` label, and a state indicator that does not rely on color alone.
 - Themes: light, dark and high contrast (#FFD600 on #000000).

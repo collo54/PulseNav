@@ -694,6 +694,16 @@ Requirement references use the form `N.M` for Requirement N, acceptance criterio
     - **Validates: Requirements 2.3, 2.8, 2.9, 2.24, 10.3, 10.4, 10.5, 10.16, 10.17, 10.19, 10.20, 10.25, 10.26, 10.39, 10.40, 10.44, 10.47**
     - _Requirements: 2.3, 2.7, 2.8, 2.9, 2.13, 2.23, 2.24, 2.25, 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10, 10.11, 10.12, 10.13, 10.14, 10.15, 10.16, 10.17, 10.18, 10.19, 10.20, 10.21, 10.22, 10.23, 10.24, 10.25, 10.26, 10.27, 10.28, 10.29, 10.30, 10.31, 10.32, 10.33, 10.34, 10.35, 10.36, 10.37, 10.38, 10.39, 10.40, 10.41, 10.42, 10.43, 10.44, 10.45, 10.46, 10.47_
 
+  - [x] 9.21 Add the root LICENSE and root README for the public repository
+    - Documentation only: no code changes and no build. Do not touch tasks 9.17 or 9.19
+    - Copy `pulsenav/LICENSE` to the repository root `LICENSE` unchanged. It must be byte-identical: verify with `Get-FileHash` (SHA-256) on both files. `pulsenav/LICENSE` stays
+    - Write the root `README.md` with the sections of criterion 1.31 and the rules of criterion 1.32, following the design subsection "Repository layout and public documentation". Leave a clear placeholder for the release APK download URL. Confirm that every linked path exists (the three Kotlin files under `pulsenav/android/app/src/main/kotlin/com/pulsenav/app/ai/`, `pulsenav/README.md`, `.kiro/specs/pulsenav-tactile-reader`, `.kiro/skills`, `.kiro/settings/mcp.json`)
+    - Keep `pulsenav/README.md` unchanged, except for one line that links back to the root README if useful
+    - Run `git check-ignore -v LICENSE README.md .kiro/` and confirm that none of the three is ignored
+    - Run a secret scan over the new files (no `AIza` keys, tokens, passwords) and confirm that they contain no third-party logos or brand names
+    - Result: root `LICENSE` and `README.md` created. SHA-256 of both LICENSE files is CFC7749B96F63BD31C3C42B5C471BF756814053E847C10F3EB003417BC523D30 (identical). `git check-ignore -v LICENSE README.md .kiro` printed nothing (exit 1), so none is ignored. Secret scan (AIza keys, refresh_token, storePassword, UUID tokens, email addresses, third-party brand names) found no matches. All relative links in the README exist (Test-Path). The APK URL stays a placeholder. The opening paragraph of `pulsenav/README.md` was aligned with the root README (camera first, finger optional); its setup steps are unchanged.
+    - _Requirements: 1.16, 1.17, 1.30, 1.31, 1.32_
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP
@@ -746,7 +756,8 @@ Requirement references use the form `N.M` for Requirement N, acceptance criterio
     { "id": 35, "tasks": ["9.17"] },
     { "id": 36, "tasks": ["9.18"] },
     { "id": 37, "tasks": ["9.19"] },
-    { "id": 38, "tasks": ["9.20"] }
+    { "id": 38, "tasks": ["9.20"] },
+    { "id": 39, "tasks": ["9.21"] }
   ]
 }
 ```

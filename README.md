@@ -1,0 +1,75 @@
+# PulseNav Tactile Reader
+
+PulseNav is a text reader for people who are deafblind, including people who also cannot speak. Point the phone camera at the text. Press Volume Up or Volume Down. Feel a short summary as vibrotactile Morse code. The user needs no sight, no hearing and no speech, and works alone. The input is the volume keys and the output is vibration. The app has no audio output and no voice input.
+
+## Main features
+
+- **Smart Glance (Volume Up).** A fast check for clear printed text, such as packaging and signs. It reads the whole camera frame. A finger is optional. If a finger is in view, it reads the label-sized area above the fingertip instead. It sums up the text in one to three short words and delivers them as Morse. If the result is unclear, it plays two long pulses instead of Morse. This is a hint to try Deep Verify.
+- **Deep Verify (Volume Down).** A slower read for text that is hard to read, such as handwriting, small or dense print, or a page with several columns. It sends the whole camera frame to a stronger model and takes a few seconds longer.
+- **Which to use.** Start with Smart Glance. If the result is unclear or the text is handwritten, use Deep Verify.
+- **Slow Morse defaults.** New users get a 250 ms unit and a 6.0 inter-letter gap. Existing users keep their stored settings.
+- **Learning drills and cheat sheet.** Practice decks and drills that track which letters the user confuses.
+- **Caregiver decks.** A caregiver can write practice decks for the user.
+
+## Firebase AI Logic hybrid inference
+
+Smart Glance goes through the Firebase AI Logic hybrid model with `PREFER_ON_DEVICE`. Deep Verify uses `gemini-4-hydrogen` with `PREFER_IN_CLOUD` and the full camera frame. The Firebase SDK decides where each request runs.
+
+The code is in three Kotlin files:
+
+- [`HybridModelGateway.kt`](pulsenav/android/app/src/main/kotlin/com/pulsenav/app/ai/HybridModelGateway.kt)
+- [`HybridTactileExtractor.kt`](pulsenav/android/app/src/main/kotlin/com/pulsenav/app/ai/HybridTactileExtractor.kt)
+- [`OnDeviceAdmin.kt`](pulsenav/android/app/src/main/kotlin/com/pulsenav/app/ai/OnDeviceAdmin.kt)
+
+Other Firebase products in use:
+
+- **App Check.** Play Integrity in release builds, the debug provider in debug builds.
+- **Remote Config.** 9 keys, defined in [`remoteconfig.template.json`](remoteconfig.template.json).
+- **Firestore.** Scan sessions, preferences, learning progress and decks, offline-first. Rules are in [`firestore.rules`](firestore.rules).
+- **Authentication.** Anonymous Auth, with email and Google account linking.
+
+### Expected routing
+
+- On phones with Gemini Nano available through AICore, the same build runs Smart Glance on the device.
+- On phones without AICore, Smart Glance falls back to the cloud model. The fallback model name comes from Remote Config (`gemini-3.5-flash-lite`).
+
+I verified the fallback path on a Redmi Note 14 with Android 16. That phone has no AICore, so every Smart Glance request ran in the cloud. I have not run the on-device path on this phone.
+
+## Repository layout
+
+| Path | Content |
+| --- | --- |
+| [`pulsenav/`](pulsenav) | The Flutter app and the Kotlin native pipeline. |
+| [`.kiro/`](.kiro) | The Kiro spec, skills and MCP settings. |
+| [`firebase.json`](firebase.json), [`.firebaserc`](.firebaserc) | Firebase project configuration. |
+| [`firestore.rules`](firestore.rules), [`firestore.indexes.json`](firestore.indexes.json) | Firestore security rules and indexes. |
+| [`remoteconfig.template.json`](remoteconfig.template.json) | The Remote Config template. |
+| [`LICENSE`](LICENSE) | Apache License 2.0. |
+
+## Quick start
+
+Full setup is in [`pulsenav/README.md`](pulsenav/README.md). It covers the Flutter and Android toolchain, the Firebase project switch and App Check debug token registration. This file does not repeat those steps.
+
+## Install the release APK
+
+Download: <APK URL to be added>
+
+1. Pick the file for your phone. Use `app-arm64-v8a-release.apk` on most phones. Use `app-armeabi-v7a-release.apk` on older 32-bit phones.
+2. Uninstall any earlier PulseNav build signed with a different key.
+3. Allow installs from your browser or file manager, then open the APK.
+
+The phone must pass Play Integrity at the device integrity level (`MEETS_DEVICE_INTEGRITY`). App Check enforcement rejects AI requests from rooted or modified devices.
+
+## How Kiro was used
+
+Kiro was the coding agent for this project.
+
+- **One spec.** [`.kiro/specs/pulsenav-tactile-reader`](.kiro/specs/pulsenav-tactile-reader) holds the requirements, the design with 44 correctness properties, and the task list. Spec sub-agents executed the tasks one by one.
+- **Property-based tests.** kiri_check on the Dart side and Kotest on the Kotlin side.
+- **Custom skills.** [`.kiro/skills`](.kiro/skills) has a Flutter to Kotlin bridge skill adapted from a draft, plus Flutter, Dart and Firebase agent skills.
+- **Firebase MCP server.** Configured in [`.kiro/settings/mcp.json`](.kiro/settings/mcp.json).
+- **Device checks.** Kiro drove `adb` on the phone to take screenshots, read logs and tap the screen during verification.
+
+## License
+
+PulseNav is released under the Apache License 2.0. See [`LICENSE`](LICENSE). The bundled Plus Jakarta Sans font is licensed under SIL OFL 1.1. See [`pulsenav/assets/fonts/OFL.txt`](pulsenav/assets/fonts/OFL.txt).
