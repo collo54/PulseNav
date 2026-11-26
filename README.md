@@ -1,5 +1,7 @@
 # PulseNav Tactile Reader
 
+<img width="1584" height="672" alt="banner_v2" src="https://github.com/user-attachments/assets/3f4f5fc2-846b-47bc-8a5f-6b972f9b2ab1" />
+
 PulseNav is a text reader for people who are deafblind, including people who also cannot speak. Point the phone camera at the text. Press Volume Up or Volume Down. Feel a short summary as vibrotactile Morse code. The user needs no sight, no hearing and no speech, and works alone. The input is the volume keys and the output is vibration. The app has no audio output and no voice input.
 
 ## Main features
