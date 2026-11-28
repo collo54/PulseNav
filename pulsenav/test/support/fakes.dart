@@ -110,9 +110,28 @@ class FakeNativeBridge extends NativeBridgeService {
     String? categoryPrefix,
   }) async {
     calls.add('pulseMorse($text, $unitMs, $charGapMultiplier)');
+    morseArgs.add((
+      text: text,
+      unitMs: unitMs,
+      charGapMultiplier: charGapMultiplier,
+      wordGapMultiplier: wordGapMultiplier,
+      dotAmplitude: dotAmplitude,
+      dashAmplitude: dashAmplitude,
+    ));
     final gate = morseGate;
     if (gate != null) await gate.future;
   }
+
+  /// Full arguments of every `pulseMorse` call, in order.
+  final List<
+      ({
+        String text,
+        int unitMs,
+        double charGapMultiplier,
+        double wordGapMultiplier,
+        int dotAmplitude,
+        int dashAmplitude,
+      })> morseArgs = [];
 
   /// When set, `pulseMorse` waits for it (keeps playback running).
   Completer<void>? morseGate;
@@ -131,6 +150,38 @@ class FakeNativeBridge extends NativeBridgeService {
     if (gate != null) await gate.future;
     return glanceReply;
   }
+
+  /// Reply of `formatMessage`. Default 'HELLO WORLD'; null means noResult.
+  String? formatMessageReply = 'HELLO WORLD';
+
+  /// Texts passed to `formatMessage`, in order.
+  final List<String> formatMessageCalls = [];
+
+  /// When set, `formatMessage` waits for it (keeps a request running).
+  Completer<void>? formatGate;
+
+  /// Rect lists passed to `setGestureExclusionRects`, in order.
+  final List<List<Rect>> gestureExclusionRectCalls = [];
+
+  @override
+  Future<String?> formatMessage({
+    required String text,
+    required String cloudModel,
+    required String inferenceMode,
+  }) async {
+    formatMessageCalls.add(text);
+    calls.add('formatMessage($text)');
+    final gate = formatGate;
+    if (gate != null) await gate.future;
+    return formatMessageReply;
+  }
+
+  @override
+  Future<void> setGestureExclusionRects(List<Rect> rects) async {
+    gestureExclusionRectCalls.add(List<Rect>.of(rects));
+    calls.add('setGestureExclusionRects(${rects.length})');
+  }
+
   @override
   Future<int?> getPreviewTextureId() async => null;
   @override

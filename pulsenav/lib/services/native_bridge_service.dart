@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 
 import '../core/app_constants.dart';
 import '../core/app_exceptions.dart';
+import '../core/keyboard_character_list.dart';
+import '../datamodels/app_remote_config.dart';
 import '../datamodels/preview_geometry.dart';
 import '../datamodels/route_event.dart';
 import '../datamodels/telemetry_frame.dart';
@@ -184,6 +186,69 @@ class NativeBridgeService {
   /// Sets or clears `FLAG_KEEP_SCREEN_ON` on the main window.
   Future<void> setKeepScreenOn(bool on) =>
       _invoke<void>('setKeepScreenOn', {'on': on});
+
+  /// Sends the spaceless message text to be formatted. Returns the raw model
+  /// text, or null when no formatted text is available (`noResult`, a normal
+  /// outcome). Arguments are validated here first.
+  /// Throws [InvalidArgumentsException] for bad arguments and
+  /// [NativeBridgeUnavailableException] when the bridge is missing or fails.
+  Future<String?> formatMessage({
+    required String text,
+    required String cloudModel,
+    required String inferenceMode,
+  }) async {
+    if (text.isEmpty || text.length > kFormatMessageMaxLength) {
+      throw const InvalidArgumentsException('text must be 1 to 100 characters');
+    }
+    if (!text.split('').every(KeyboardCharacterList.characters.contains)) {
+      throw const InvalidArgumentsException('text has unsupported characters');
+    }
+    if (cloudModel.isEmpty) {
+      throw const InvalidArgumentsException('cloudModel must not be empty');
+    }
+    if (!AppRemoteConfig.allowedAiInferenceModes.contains(inferenceMode)) {
+      throw const InvalidArgumentsException('unsupported inferenceMode');
+    }
+    final result = await _invoke<Map<Object?, Object?>>(kCmdFormatMessage, {
+      'text': text,
+      'cloudModel': cloudModel,
+      'inferenceMode': inferenceMode,
+    });
+    if (result == null) {
+      throw const NativeBridgeUnavailableException(
+          'formatMessage returned no result');
+    }
+    if (result['status'] == 'ok') {
+      final reply = result['text'];
+      return reply is String ? reply : null;
+    }
+    return null;
+  }
+
+  /// Excludes the given screen-space rectangles (physical pixels) from the
+  /// system back gesture. Fails soft: a missing native bridge is ignored.
+  /// Throws [InvalidArgumentsException] for bad rectangles.
+  Future<void> setGestureExclusionRects(List<Rect> rects) async {
+    if (rects.length > kMaxGestureExclusionRects) {
+      throw const InvalidArgumentsException('too many exclusion rects');
+    }
+    final maps = <Map<String, int>>[];
+    for (final r in rects) {
+      final left = r.left.round();
+      final top = r.top.round();
+      final right = r.right.round();
+      final bottom = r.bottom.round();
+      if (left < 0 || top < 0 || right <= left || bottom <= top) {
+        throw const InvalidArgumentsException('invalid exclusion rect');
+      }
+      maps.add({'left': left, 'top': top, 'right': right, 'bottom': bottom});
+    }
+    try {
+      await _invoke<void>(kCmdSetGestureExclusionRects, {'rects': maps});
+    } on NativeBridgeUnavailableException catch (e) {
+      if (kDebugMode) debugPrint('setGestureExclusionRects skipped: $e');
+    }
+  }
 
   /// Valid `"frame"` events only. Malformed events are dropped.
   Stream<TelemetryFrame> get telemetry =>

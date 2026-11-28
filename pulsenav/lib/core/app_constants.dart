@@ -5,6 +5,15 @@ import '../datamodels/morse_learning_profile.dart';
 const String kCommandsChannelName = 'com.pulsenav.app/commands';
 const String kTelemetryChannelName = 'com.pulsenav.app/telemetry';
 
+/// Tactile keyboard command names. Must match the Kotlin bridge.
+const String kCmdFormatMessage = 'formatMessage';
+const String kCmdSetGestureExclusionRects = 'setGestureExclusionRects';
+
+/// Argument bounds for the tactile keyboard commands. Dart checks them
+/// before the call; Kotlin `ArgValidator` checks them again.
+const int kFormatMessageMaxLength = 100;
+const int kMaxGestureExclusionRects = 8;
+
 /// Fixed 3-letter curriculum blocks (Plaisier et al. 2020). Block `i` holds
 /// the letters of `kBlocks[i]`. The UI groups letters by this constant, not by
 /// `MorseLearningProfile.curriculumOrder`.

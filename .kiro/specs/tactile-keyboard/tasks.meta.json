@@ -1,0 +1,810 @@
+{
+  "pbtResults": {
+    "1.6 Write property test for delete and clear on an empty buffer": {
+      "status": "passed",
+      "lastRunTimestamp": 1795829794130
+    },
+    "1.5 Write property test for buffer commit invariant": {
+      "status": "passed",
+      "lastRunTimestamp": 1795829795395
+    },
+    "1.8 Write property test for commit-then-delete round trip": {
+      "status": "passed",
+      "lastRunTimestamp": 1795829908657
+    },
+    "1.10 Write property test for sanitizer invariant and idempotence": {
+      "status": "passed",
+      "lastRunTimestamp": 1795829912693
+    },
+    "1.7 Write property test for clear idempotence": {
+      "status": "passed",
+      "lastRunTimestamp": 1795829939683
+    },
+    "1.3 Write property test for pager bounds": {
+      "status": "passed",
+      "lastRunTimestamp": 1795830121389
+    },
+    "2.6 Write property test for auto-fit search": {
+      "status": "passed",
+      "lastRunTimestamp": 1795830130565
+    },
+    "2.2 Write property test for volume action decision order": {
+      "status": "passed",
+      "lastRunTimestamp": 1795830135649
+    },
+    "1.2 Write property test for pager partition": {
+      "status": "passed",
+      "lastRunTimestamp": 1795830152430
+    },
+    "2.4 Write property test for keyboard cue builders": {
+      "status": "passed",
+      "lastRunTimestamp": 1795830174716
+    },
+    "5.3 Write property test for the state machine": {
+      "status": "passed",
+      "lastRunTimestamp": 1795830318976
+    },
+    "5.6 Write property test for Morse timing parity": {
+      "status": "passed",
+      "lastRunTimestamp": 1795831344372
+    }
+  },
+  "executionHistory": {
+    "1.1 Create `KeyboardCharacterList` and `KeyboardPager`": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828608818
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828629739
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828809540
+      }
+    ],
+    "1.4 Create immutable `MessageBuffer`": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828610394
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828630053
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828809844
+      }
+    ],
+    "1.5 Write property test for buffer commit invariant": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828610718
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829453496
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829815137
+      }
+    ],
+    "1.6 Write property test for delete and clear on an empty buffer": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828610953
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829453961
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829815909
+      }
+    ],
+    "1.7 Write property test for clear idempotence": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828611250
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829823742
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829954159
+      }
+    ],
+    "1.8 Write property test for commit-then-delete round trip": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828611510
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829824149
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829955267
+      }
+    ],
+    "1.9 Create `FormatSanitizer`": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828611722
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828630373
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828810218
+      }
+    ],
+    "1.10 Write property test for sanitizer invariant and idempotence": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828611937
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829824605
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829956007
+      }
+    ],
+    "2.1 Create `KeyboardMode` and `KeyboardVolumeAction`": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828612220
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828631184
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828810752
+      }
+    ],
+    "2.3 Create `KeyboardHapticSignatures`": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828612447
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828631535
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828811291
+      }
+    ],
+    "2.5 Create `fitShowScreenText`": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828612637
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828812110
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829442805
+      }
+    ],
+    "3.1 Add `FormatMessage` purpose, `KeyboardCharacterSet` and `KeyboardPrompt`": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828612832
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828812800
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829443076
+      }
+    ],
+    "3.2 Add `ArgValidator.formatMessage`": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828613037
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829452873
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829813441
+      }
+    ],
+    "3.3 Add `FormatResult` and `HybridTactileExtractor.formatMessage`": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828613225
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829452528
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829813823
+      }
+    ],
+    "3.4 Wire `AiDelegate.formatMessage` and the two bridge commands": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828613393
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830204820
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830533840
+      }
+    ],
+    "4. Checkpoint - Kotlin and pure Dart units": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828613641
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795833177054
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795833531509
+      }
+    ],
+    "5.1 Add `formatMessage` and `setGestureExclusionRects` to `NativeBridgeService` and the fake": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828613823
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828813346
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829443779
+      }
+    ],
+    "5.2 Create `KeyboardState` and `KeyboardReducer`": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828614007
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829453104
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829814456
+      }
+    ],
+    "5.3 Write property test for the state machine": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828614208
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830205435
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830534148
+      }
+    ],
+    "5.4 Create `KeyboardNotifier` and its providers": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828614403
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830206198
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830534902
+      }
+    ],
+    "6. Checkpoint - state machine and bridge": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828614656
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795833532252
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795833540988
+      }
+    ],
+    "7.1 Create the gesture surface": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828614971
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795831013147
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795831175074
+      }
+    ],
+    "7.2 Create `TactileKeyboardScreen`": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828615169
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795831474293
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795831987706
+      }
+    ],
+    "7.3 Create `ShowScreen`": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828615479
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795831013554
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795831175455
+      }
+    ],
+    "7.4 Update `CalibrationScreen` entry point": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828615698
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795832090483
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795832260824
+      }
+    ],
+    "8. Checkpoint - full feature": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828615925
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795833533090
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795833541658
+      }
+    ],
+    "9.1 Edit `.kiro/specs/pulsenav-tactile-reader` documents": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795828616224
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795833053373
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795833158555
+      }
+    ],
+    "2. Mode, volume action, haptic cues and auto-fit": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829443296
+      }
+    ],
+    "1. Pure Dart core units": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795829956419
+      }
+    ],
+    "1.2 Write property test for pager partition": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830031795
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830062913
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830194650
+      }
+    ],
+    "1.3 Write property test for pager bounds": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830032491
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830063153
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830195566
+      }
+    ],
+    "2.2 Write property test for volume action decision order": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830033201
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830063595
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830196016
+      }
+    ],
+    "2.4 Write property test for keyboard cue builders": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830033854
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830064160
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830196805
+      }
+    ],
+    "2.6 Write property test for auto-fit search": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830034370
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830064659
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830197711
+      }
+    ],
+    "3. Kotlin: FormatMessage purpose, prompt, validator, extractor and bridge commands": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830534334
+      }
+    ],
+    "5. Dart bridge, state machine and notifier": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830535141
+      }
+    ],
+    "3.5 Write Kotlin tests for `ArgValidator.formatMessage` and the rect validator": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830545972
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830558325
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830574828
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795831003116
+      }
+    ],
+    "3.6 Write Kotlin tests for `ThinkingPolicy`, `KeyboardPrompt` and character-set parity": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830546495
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830559019
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830575240
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795831003382
+      }
+    ],
+    "3.7 Write Kotlin tests for `HybridTactileExtractor.formatMessage`": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830546859
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830560037
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830575614
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795831003657
+      }
+    ],
+    "3.8 Write Kotlin tests for the bridge commands": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830547772
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830560946
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830576687
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795831003911
+      }
+    ],
+    "5.5 Write property test for quick scroll debounce": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830548499
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830562103
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795830577369
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795831004605
+      }
+    ],
+    "5.6 Write property test for Morse timing parity": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795831183410
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795831465652
+      }
+    ],
+    "5.7 Write unit tests for the notifier and `NativeBridgeService`": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795831183714
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795831466790
+      }
+    ],
+    "7.5 Write widget tests for the gesture surface": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795831995005
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795832082827
+      }
+    ],
+    "7. Screens and entry point": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795832261223
+      }
+    ],
+    "7.6 Write widget tests for `TactileKeyboardScreen`": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795832271601
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795832875149
+      }
+    ],
+    "7.7 Write widget tests for `ShowScreen` and the Tune tab card": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795832876650
+      },
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795833044334
+      }
+    ],
+    "9. Update the Main_Spec wording": [
+      {
+        "executionId": "db81bfdd-ad19-4a4b-9732-a188384322fd",
+        "chatSessionId": "sess_ccda6e60-0607-4f80-bd92-5986a2db5d4a",
+        "timestamp": 1795833158919
+      }
+    ]
+  }
+}

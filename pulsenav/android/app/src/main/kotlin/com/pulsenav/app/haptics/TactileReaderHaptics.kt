@@ -98,7 +98,9 @@ class TactileReaderHaptics(context: Context) : HapticsDelegate {
         val effect = if (hasAmplitude(v)) {
             VibrationEffect.createWaveform(timings, amplitudes, -1)
         } else {
-            VibrationEffect.createWaveform(timings, -1)
+            // No amplitude control: the legacy form reads timings as off/on starting with off.
+            val pattern = HapticPatterns.toLegacyPattern(timings, amplitudes) ?: return
+            VibrationEffect.createWaveform(pattern, -1)
         }
         v.cancel()
         v.vibrate(effect)

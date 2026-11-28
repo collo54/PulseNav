@@ -64,6 +64,14 @@ class MainActivity : FlutterFragmentActivity() {
             if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
+
+        override fun setGestureExclusionRects(rects: List<IntArray>) {
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return
+            androidx.core.view.ViewCompat.setSystemGestureExclusionRects(
+                window.decorView,
+                rects.map { android.graphics.Rect(it[0], it[1], it[2], it[3]) },
+            )
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

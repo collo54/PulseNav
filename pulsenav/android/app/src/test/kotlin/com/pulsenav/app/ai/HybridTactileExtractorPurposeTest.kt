@@ -158,3 +158,101 @@ class HybridTactileExtractorPurposeTest : FunSpec({
         }
     }
 })
+
+class HybridTactileExtractorFormatMessageTest : FunSpec({
+    val secret = "private raw words zq7"
+    val formatted = "Formatted reply zq7"
+
+    class Rig(
+        val gateway: FakeHybridModelGateway,
+        status: OnDeviceStatus,
+        online: Boolean = true,
+    ) {
+        val events = mutableListOf<RouteEvent>()
+        val lines = mutableListOf<String>()
+        val extractor = HybridTactileExtractor(
+            gateway = gateway,
+            onDeviceAdmin = FakeAdmin(status),
+            reporter = RouteReporter { events += it },
+            connectivity = object : ConnectivityProbe { override fun isOnline() = online },
+            foreground = FakeForegroundProbe(true),
+            appCheck = object : AppCheckProbe {
+                override val providerName = "debug"
+                override suspend fun tokenOk() = true
+            },
+            aiBackend = "googleAI",
+            debugBuild = false,
+            logLine = { lines += it },
+            warnLine = { },
+            traceSink = { },
+        )
+
+        fun assertSingleEventAndLine() {
+            check(events.size == 1) { events.toString() }
+            check(events[0].purpose == "formatMessage") { events[0].toString() }
+            val formatLines = lines.filter { it.contains("purpose=formatMessage") }
+            check(formatLines.size == 1) { lines.toString() }
+            val all = events.joinToString { it.toString() + it.toMap() } + lines.joinToString()
+            check(!all.contains(secret) && !all.contains(formatted)) { all }
+        }
+    }
+
+    test("success returns Ok with one event and one log line without message text") {
+        runTest {
+            val rig = Rig(FakeHybridModelGateway { _, _ -> GatewayResponse(formatted, Route.InCloud) }, OnDeviceStatus.AVAILABLE)
+            val r = rig.extractor.formatMessage(secret, "cloud-model", InferenceModeName.PREFER_IN_CLOUD)
+            check(r == FormatResult.Ok(formatted)) { r.toString() }
+            check(rig.gateway.calls == listOf(InferenceModeName.PREFER_IN_CLOUD to RequestPurpose.FormatMessage)) { rig.gateway.calls.toString() }
+            check(rig.events[0].actualRoute == Route.InCloud) { rig.events[0].toString() }
+            rig.assertSingleEventAndLine()
+        }
+    }
+
+    test("a cloud timeout falls back to the on-device result") {
+        runTest {
+            val rig = Rig(
+                FakeHybridModelGateway { mode, _ ->
+                    if (mode == InferenceModeName.ONLY_ON_DEVICE) GatewayResponse(formatted, Route.OnDevice)
+                    else CompletableDeferred<GatewayResponse>().await()
+                },
+                OnDeviceStatus.AVAILABLE,
+            )
+            val r = rig.extractor.formatMessage(secret, "cloud-model", InferenceModeName.PREFER_IN_CLOUD)
+            check(r == FormatResult.Ok(formatted)) { r.toString() }
+            check(
+                rig.gateway.calls == listOf(
+                    InferenceModeName.PREFER_IN_CLOUD to RequestPurpose.FormatMessage,
+                    InferenceModeName.ONLY_ON_DEVICE to RequestPurpose.FormatMessage,
+                ),
+            ) { rig.gateway.calls.toString() }
+            check(rig.events[0].actualRoute == Route.OnDevice) { rig.events[0].toString() }
+            rig.assertSingleEventAndLine()
+        }
+    }
+
+    test("an ONLY_ON_DEVICE failure returns NoResult and never calls the cloud") {
+        runTest {
+            val rig = Rig(FakeHybridModelGateway { _, _ -> throw IllegalStateException("boom") }, OnDeviceStatus.AVAILABLE)
+            val r = rig.extractor.formatMessage(secret, "cloud-model", InferenceModeName.ONLY_ON_DEVICE)
+            check(r == FormatResult.NoResult) { r.toString() }
+            check(rig.gateway.calls == listOf(InferenceModeName.ONLY_ON_DEVICE to RequestPurpose.FormatMessage)) { rig.gateway.calls.toString() }
+            check(rig.events[0].actualRoute == Route.DeterministicFallback) { rig.events[0].toString() }
+            rig.assertSingleEventAndLine()
+        }
+    }
+
+    test("offline pre-flight skips the gateway and reports reason offline") {
+        runTest {
+            val rig = Rig(
+                FakeHybridModelGateway { _, _ -> GatewayResponse(formatted, Route.InCloud) },
+                OnDeviceStatus.UNAVAILABLE,
+                online = false,
+            )
+            val r = rig.extractor.formatMessage(secret, "cloud-model", InferenceModeName.PREFER_IN_CLOUD)
+            check(r == FormatResult.NoResult) { r.toString() }
+            check(rig.gateway.calls.isEmpty()) { rig.gateway.calls.toString() }
+            check(rig.events[0].escalationReason == EscalationReason.Offline) { rig.events[0].toString() }
+            rig.assertSingleEventAndLine()
+        }
+    }
+})

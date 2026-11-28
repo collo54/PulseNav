@@ -53,6 +53,11 @@ android {
         buildConfig = true
     }
 
+    // Lets JVM tests construct PulseNavBridge (Handler/Looper stubs return defaults instead of throwing).
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+
     signingConfigs {
         if (hasReleaseKeystore) {
             create("release") {

@@ -18,6 +18,12 @@ fun interface RouteReporter {
     fun report(event: RouteEvent)
 }
 
+/** Outcome of [HybridTactileExtractor.formatMessage]. */
+sealed interface FormatResult {
+    data class Ok(val text: String) : FormatResult
+    object NoResult : FormatResult
+}
+
 /**
  * Smart Glance and Deep Verify extraction over Firebase AI Logic hybrid inference.
  *
@@ -113,6 +119,96 @@ class HybridTactileExtractor(
             // logging must never fail a request
         }
         return result
+    }
+
+    /**
+     * Text-only Format_Request (no image, no [ResponseParser]). [mode] is already resolved by the caller:
+     * `ONLY_ON_DEVICE` when cloud fallback is disabled. Returns [FormatResult.NoResult] on any failure.
+     * Emits exactly one route event and one log line with `purpose=formatMessage`; neither carries message text.
+     */
+    suspend fun formatMessage(rawText: String, cloudModel: String, mode: InferenceModeName): FormatResult {
+        val start = clock()
+        fun elapsed() = (clock() - start).coerceAtLeast(0L)
+        val online = try { connectivity.isOnline() } catch (_: Exception) { false }
+        val status = readStatus()
+        val clamp = RoutePolicy.clampMode(mode, quotaBlocked, foreground.isForeground())
+        val effective = clamp.mode
+
+        var route = Route.DeterministicFallback
+        var reason = clamp.reason
+        var out: FormatResult = FormatResult.NoResult
+        try {
+            val blocked = effective == InferenceModeName.ONLY_ON_DEVICE && (quotaBlocked || !foreground.isForeground())
+            val pre = RoutePolicy.preflight(effective, status, online)
+            if (blocked) {
+                reason = if (quotaBlocked) EscalationReason.QuotaExceeded else EscalationReason.OnDeviceError
+            } else if (pre is Preflight.Skip) {
+                reason = pre.reason
+            } else {
+                val prompt = KeyboardPrompt.build(rawText)
+                val limit = if (effective == InferenceModeName.ONLY_ON_DEVICE) ON_DEVICE_LIMIT_MS else CLOUD_LIMIT_MS
+                val purpose = RequestPurpose.FormatMessage
+                val cloudAllowed = effective != InferenceModeName.ONLY_ON_DEVICE
+                var a = attempt(cloudModel, effective, purpose, prompt, null, limit)
+                var text = ((a as? Attempt.Ok)?.response?.json)?.trim()?.takeIf { it.isNotEmpty() }
+                var okRoute = (a as? Attempt.Ok)?.response?.route
+
+                if (text == null) {
+                    val kind = (a as? Attempt.Failed)?.kind
+                    val quota = kind == OnDeviceError.QuotaExceeded || clamp.reason == EscalationReason.QuotaExceeded
+                    reason = if (quota) EscalationReason.QuotaExceeded
+                    else FailureReason.forCloudFailure(effective, status, clamp.reason)
+                    val canUseOnDevice = status == OnDeviceStatus.AVAILABLE && !quotaBlocked && foreground.isForeground()
+                    if (effective == InferenceModeName.PREFER_IN_CLOUD && canUseOnDevice) {
+                        // Cloud failed or timed out: return the on-device result when one exists.
+                        a = attempt(cloudModel, InferenceModeName.ONLY_ON_DEVICE, purpose, prompt, null, ON_DEVICE_LIMIT_MS, PHASE_RESEND)
+                        text = ((a as? Attempt.Ok)?.response?.json)?.trim()?.takeIf { it.isNotEmpty() }
+                        okRoute = (a as? Attempt.Ok)?.response?.route
+                    } else if (a is Attempt.Failed && kind != OnDeviceError.Busy &&
+                        effective == InferenceModeName.PREFER_ON_DEVICE && status == OnDeviceStatus.AVAILABLE &&
+                        cloudAllowed && online && tokenOk()
+                    ) {
+                        a = attempt(cloudModel, InferenceModeName.ONLY_IN_CLOUD, purpose, prompt, null, CLOUD_LIMIT_MS, PHASE_RESEND)
+                        text = ((a as? Attempt.Ok)?.response?.json)?.trim()?.takeIf { it.isNotEmpty() }
+                        okRoute = (a as? Attempt.Ok)?.response?.route
+                    }
+                }
+                if (text != null) {
+                    out = FormatResult.Ok(text)
+                    route = if (okRoute == Route.OnDevice) Route.OnDevice else Route.InCloud
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.d(RouteLogFormatter.TAG, "formatMessage failed: ${e.javaClass.simpleName}")
+            out = FormatResult.NoResult
+            route = Route.DeterministicFallback
+            reason = EscalationReason.OnDeviceError
+        }
+
+        val event = RouteEvent(
+            requestedMode = effective,
+            onDeviceStatus = status,
+            actualRoute = route,
+            cloudModel = cloudModel.take(MAX_MODEL_NAME),
+            escalationReason = reason,
+            latencyMs = elapsed(),
+            appCheckProvider = appCheck.providerName,
+            aiBackend = aiBackend,
+            purpose = PURPOSE_FORMAT_MESSAGE,
+        )
+        try {
+            reporter.report(event)
+        } catch (e: Exception) {
+            Log.d(RouteLogFormatter.TAG, "route report failed: ${e.javaClass.simpleName}")
+        }
+        try {
+            logLine(RouteLogFormatter.format(event))
+        } catch (_: Exception) {
+            // logging must never fail a request
+        }
+        return out
     }
 
     private inner class Request(
@@ -362,6 +458,7 @@ class HybridTactileExtractor(
         const val CLOUD_LIMIT_MS = 10000L
         const val DEEP_VERIFY_LIMIT_MS = 15000L
         const val ON_DEVICE_LIMIT_MS = 1500L
+        const val PURPOSE_FORMAT_MESSAGE = "formatMessage"
         private const val PHASE_FIRST = "firstCall"
         private const val PHASE_RESEND = "resend"
         private const val TOKEN_LIMIT_MS = 2000L

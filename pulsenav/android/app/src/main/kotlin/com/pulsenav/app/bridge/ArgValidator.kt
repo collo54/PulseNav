@@ -1,5 +1,8 @@
 package com.pulsenav.app.bridge
 
+import com.pulsenav.app.ai.KeyboardCharacterSet
+import com.pulsenav.app.ai.KeyboardPrompt
+
 /**
  * Pure validation of MethodChannel arguments. Returns Ok with normalized args (ints as Int,
  * doubles as Double, lists as List<Int>) or Invalid with a reason. No side effects.
@@ -11,6 +14,8 @@ object ArgValidator {
     }
 
     private val INFERENCE_MODES = setOf("PREFER_ON_DEVICE", "ONLY_ON_DEVICE", "PREFER_IN_CLOUD", "ONLY_IN_CLOUD")
+    /** Matches Dart's kMaxGestureExclusionRects. */
+    const val MAX_GESTURE_EXCLUSION_RECTS = 8
     private val READING_MODES = setOf("spell", "glance")
 
     private fun invalid(reason: String): Result = Result.Invalid(reason)
@@ -125,6 +130,40 @@ object ArgValidator {
         if (raw == null) return invalid("arguments missing")
         val active = raw["active"] as? Boolean ?: return invalid("active must be a bool")
         return Result.Ok(mapOf("active" to active))
+    }
+
+    fun formatMessage(raw: Map<*, *>?): Result {
+        if (raw == null) return invalid("arguments missing")
+        val text = raw["text"] as? String ?: return invalid("text must be a String")
+        if (text.isEmpty() || text.length > KeyboardPrompt.MAX_INPUT_CHARS) {
+            return invalid("text must be 1 to ${KeyboardPrompt.MAX_INPUT_CHARS} characters")
+        }
+        if (!text.all { it in KeyboardCharacterSet.CHARS }) return invalid("text has unsupported characters")
+        val cloudModel = raw["cloudModel"] as? String ?: return invalid("cloudModel must be a String")
+        val mode = raw["inferenceMode"] as? String ?: return invalid("inferenceMode must be a String")
+        if (mode !in INFERENCE_MODES) return invalid("inferenceMode must be one of $INFERENCE_MODES")
+        return Result.Ok(mapOf("text" to text, "cloudModel" to cloudModel, "inferenceMode" to mode))
+    }
+
+    /** Returns Ok with `rects` as List<IntArray> of [left, top, right, bottom]. */
+    fun setGestureExclusionRects(raw: Map<*, *>?): Result {
+        if (raw == null) return invalid("arguments missing")
+        val list = raw["rects"] as? List<*> ?: return invalid("rects must be a List")
+        if (list.size > MAX_GESTURE_EXCLUSION_RECTS) {
+            return invalid("rects must hold at most $MAX_GESTURE_EXCLUSION_RECTS entries")
+        }
+        val rects = ArrayList<IntArray>(list.size)
+        for (item in list) {
+            val m = item as? Map<*, *> ?: return invalid("each rect must be a Map")
+            val left = asInt(m["left"]) ?: return invalid("left must be an int")
+            val top = asInt(m["top"]) ?: return invalid("top must be an int")
+            val right = asInt(m["right"]) ?: return invalid("right must be an int")
+            val bottom = asInt(m["bottom"]) ?: return invalid("bottom must be an int")
+            if (left < 0 || top < 0) return invalid("rect coordinates must be non-negative")
+            if (right <= left || bottom <= top) return invalid("rect must have right > left and bottom > top")
+            rects.add(intArrayOf(left, top, right, bottom))
+        }
+        return Result.Ok(mapOf("rects" to rects.toList()))
     }
 
     fun setKeepScreenOn(raw: Map<*, *>?): Result {

@@ -11,7 +11,7 @@ Source of truth: `.kiro/specs/pulsenav-tactile-reader/design.md` (Bridge, Thread
 
 - Two channels only. MethodChannel `com.pulsenav.app/commands` for commands. EventChannel `com.pulsenav.app/telemetry` for streaming.
 - No Pigeon, no `dart:ffi`, no ffigen. The design fixes the channel API as plain MethodChannel/EventChannel with `Map<String, dynamic>` and primitives.
-- The command set is exactly: `startCameraPipeline`, `stopCameraPipeline`, `pulseMorse`, `pulseRawWaveform`, `pulseAlignmentTick`, `stopHaptics`, `runSmartGlance`, `setReadingMode`, `setVolumeKeysActive`, `setKeepScreenOn`. Do not add commands without updating requirements 1.7 to 1.11 and the design first.
+- The command set is exactly: `startCameraPipeline`, `stopCameraPipeline`, `pulseMorse`, `pulseRawWaveform`, `pulseAlignmentTick`, `stopHaptics`, `runSmartGlance`, `setReadingMode`, `setVolumeKeysActive`, `setKeepScreenOn`, `formatMessage`, `setGestureExclusionRects`. Do not add commands without updating requirements 1.7 to 1.11 and the design first.
 - The EventChannel carries events distinguished by a `type` key: `"frame"`, `"model"`, `"route"`, `"volumeKey"`. `"volumeKey"` events (direction, repeatCount, otherKeyDown) also go out on this channel (req 1.5); Dart decides what a press does.
 - Only `services/native_bridge_service.dart` touches `MethodChannel` or `EventChannel`. Screens and providers call its typed methods and streams.
 - Firebase AI Logic is called from Kotlin only. Morse only: no Braille parameters, enums or vibration methods anywhere.
@@ -39,7 +39,7 @@ Source of truth: `.kiro/specs/pulsenav-tactile-reader/design.md` (Bridge, Thread
 - `MainActivity.onPause()` and `onDestroy()` call `bridge.shutdownHardware()`: `vibrator.cancel()`, unbind all CameraX use cases, cancel in-flight inference coroutines, all within 200 ms (req 1.4).
 - `EventChannel.StreamHandler.onCancel` sets the sink to null and stops emission. Also clear it on engine detach.
 - After any async ML Kit, MediaPipe or AI callback, check the sink is non-null and the job is active before emitting.
-- Volume keys are consumed only while `volumeKeysActive` is true. Flutter sets it with `setVolumeKeysActive(true/false)` only from Live Reader (never Calibration), together with `setKeepScreenOn`.
+- Volume keys are consumed only while `volumeKeysActive` is true. Flutter sets it with `setVolumeKeysActive(true/false)` only from Live Reader and from TactileKeyboardScreen with its ShowScreen (never Calibration), together with `setKeepScreenOn`. Only the Reader starts Smart Glance or Deep Verify from a volume key.
 
 ## 5. Errors
 

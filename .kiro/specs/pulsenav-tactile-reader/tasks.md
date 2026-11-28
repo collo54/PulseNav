@@ -185,7 +185,7 @@ Requirement references use the form `N.M` for Requirement N, acceptance criterio
 
   - [x] 3.15 Wire preferences, startup order and seeding
     - Create `providers/preferences_provider.dart` (watch `tactile_prefs`, clamp, write) and extend `appStartupProvider` to run: bind channels, App Check, Remote Config defaults, Auth, then seeding when `morse_profile` is missing; a failed seed retries on the next start
-    - Show account-linking controls only in Settings and the Caregiver Decks screen (hook the linking entry point here; the screen is built in task 7.17)
+    - Show account-linking controls only in the Caregiver Decks screen (the Tune tab Account card is removed; hook the linking entry point here; the screen is built in task 7.17)
     - _Requirements: 4.6, 5.9, 9.1, 9.2_
 
   - [ ]* 3.16 Write service tests with fakes and the emulator
@@ -340,6 +340,7 @@ Requirement references use the form `N.M` for Requirement N, acceptance criterio
 
   - [x] 5.27 Implement the Oscilloscope, status pills and Live_Reader_Screen
     - Create `ui/widgets/morse_oscilloscope.dart` (animates dot and dash within 20 ms of each pulse start and end, shows raw OCR text and the Morse string), `ui/widgets/telemetry_badges.dart` (OFFLINE / AIRPLANE MODE within 1 s of a connectivity change, ON-DEVICE vs CLOUD FALLBACK vs DEEP VERIFY with model state, SPELL vs SMART GLANCE; icon plus text), `screens/live_reader_screen.dart` (camera preview, fingertip reticle, ROI box per frame, tracking-unavailable indicator, on-device model state)
+    - (Live Reader is the only screen where a volume key starts Smart Glance or Deep Verify; `TactileKeyboardScreen` and its `ShowScreen` also set `volumeKeysActive` under the tactile-keyboard spec, and `CalibrationScreen` never does.)
     - Call `setVolumeKeysActive(true)` when the screen becomes active and `false` when inactive; place the Oscilloscope in both layouts
     - _Requirements: 1.11, 6.12, 7.7, 7.13, 7.14, 7.15, 2.7_
 

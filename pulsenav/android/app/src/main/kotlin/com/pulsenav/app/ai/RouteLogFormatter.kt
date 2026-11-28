@@ -20,7 +20,8 @@ object RouteLogFormatter {
             " escalationReason=${event.escalationReason.wire}" +
             " latencyMs=${event.latencyMs}" +
             " appCheck=${event.appCheckProvider}" +
-            " aiBackend=${event.aiBackend}"
+            " aiBackend=${event.aiBackend}" +
+            (event.purpose?.let { " purpose=$it" } ?: "")
 
     /**
      * Failure line (requirement 6.43). Secrets are redacted before the message is cut to

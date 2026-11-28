@@ -47,9 +47,13 @@ data class RouteEvent(
     val latencyMs: Long,
     val appCheckProvider: String,
     val aiBackend: String = "googleAI",
+    /** Set only for requests other than Smart Glance and Deep Verify (for example "formatMessage"). */
+    val purpose: String? = null,
 ) {
     /** EventChannel payload; matches Dart `RouteEvent.toJson`. */
-    fun toMap(): Map<String, Any> = mapOf(
+    fun toMap(): Map<String, Any> = baseMap() + (purpose?.let { mapOf("purpose" to it) } ?: emptyMap())
+
+    private fun baseMap(): Map<String, Any> = mapOf(
         "type" to "route",
         "requestedMode" to requestedMode.name,
         "onDeviceStatus" to onDeviceStatus.name,

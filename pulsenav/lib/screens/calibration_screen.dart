@@ -9,6 +9,7 @@ import '../datamodels/route_event.dart';
 import '../datamodels/tactile_preferences.dart';
 import '../providers/ai_reader_provider.dart';
 import '../providers/inference_override_provider.dart';
+import '../providers/keyboard_provider.dart';
 import '../providers/preferences_provider.dart';
 import '../providers/remote_config_provider.dart';
 import '../ui/app_colors.dart';
@@ -16,7 +17,7 @@ import '../ui/app_spacing.dart';
 import '../ui/app_typography.dart';
 import '../ui/haptics/tactile_feedback.dart';
 import '../ui/widgets/accessible_control.dart';
-import '../ui/widgets/account_linking_entry.dart';
+import '../ui/screens/tactile_keyboard_screen.dart';
 import '../ui/widgets/editorial_card.dart';
 import '../ui/widgets/screen_title.dart';
 
@@ -37,6 +38,8 @@ class _CalibrationScreenState extends ConsumerState<CalibrationScreen> {
   // Live values while a slider is being dragged. Null means "use stored prefs".
   double? _dragUnit;
   double? _dragGap;
+  DateTime? _lastOpenAt;
+  bool _keyboardOpen = false;
 
   @override
   void initState() {
@@ -49,6 +52,30 @@ class _CalibrationScreenState extends ConsumerState<CalibrationScreen> {
           .read(tactileFeedbackProvider)
           .navigatedTo(PrimaryDestination.calibrationSensitivity));
     });
+  }
+
+  /// Pushes the tactile keyboard; ignores a second press within 500 ms
+  /// and while the pushed route is still open.
+  Future<void> _openKeyboardDebounced() async {
+    final now = ref.read(keyboardClockProvider)();
+    final last = _lastOpenAt;
+    if (last != null &&
+        now.difference(last) < const Duration(milliseconds: 500)) {
+      return;
+    }
+    if (_keyboardOpen) return;
+    _lastOpenAt = now;
+    _keyboardOpen = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const TactileKeyboardScreen(),
+        ),
+      );
+    } finally {
+      _keyboardOpen = false;
+      _lastOpenAt = null;
+    }
   }
 
   Future<void> _save(TactilePreferences prefs) async {
@@ -135,13 +162,25 @@ class _CalibrationScreenState extends ConsumerState<CalibrationScreen> {
                         Semantics(
                           header: true,
                           child: Text(
-                            'Account',
+                            'Tactile keyboard',
                             style: AppTypography.cardTitle
                                 .copyWith(color: palette.ink),
                           ),
                         ),
                         const SizedBox(height: AppSpacing.xs),
-                        const AccountLinkingEntry(),
+                        SizedBox(
+                          width: double.infinity,
+                          child: AccessibleControl(
+                            label: 'Open tactile keyboard',
+                            icon: Icons.keyboard,
+                            fullWidth: true,
+                            stateText: 'Ready',
+                            onPressedHaptic: () => ref
+                                .read(tactileFeedbackProvider)
+                                .tactileConfirm(),
+                            onPressed: _openKeyboardDebounced,
+                          ),
+                        ),
                       ],
                     ),
                   ),

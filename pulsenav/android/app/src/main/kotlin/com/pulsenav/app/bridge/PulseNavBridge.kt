@@ -7,6 +7,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import com.pulsenav.app.ai.FormatResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -167,6 +168,43 @@ class PulseNavBridge(
                         reply.error("internal_error", e.message, null)
                     }
                 }
+            }
+
+            // Text-only Format_Request. Runs off the main thread (scope is Dispatchers.Default; the
+            // cancelChildren in shutdownHardware stops it). Replies {status:"ok", text} or {status:"noResult"}.
+            "formatMessage" -> withValid(ArgValidator.formatMessage(raw), reply) { args ->
+                scope.launch {
+                    try {
+                        val out = ai.formatMessage(
+                            args["text"] as String,
+                            args["cloudModel"] as String,
+                            args["inferenceMode"] as String,
+                        )
+                        reply.success(
+                            when (out) {
+                                is FormatResult.Ok -> mapOf("status" to "ok", "text" to out.text)
+                                FormatResult.NoResult -> mapOf("status" to "noResult")
+                            }
+                        )
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        reply.success(mapOf("status" to "noResult")) // still exactly one reply
+                        throw e
+                    } catch (e: Exception) {
+                        reply.success(mapOf("status" to "noResult"))
+                    }
+                }
+            }
+
+            // Runs on the main thread (method channel calls arrive there). No-op below API 29.
+            "setGestureExclusionRects" -> withValid(ArgValidator.setGestureExclusionRects(raw), reply) { args ->
+                @Suppress("UNCHECKED_CAST")
+                val rects = args["rects"] as List<IntArray>
+                try {
+                    screen.setGestureExclusionRects(rects)
+                } catch (e: Exception) {
+                    // Best effort: exclusion is a convenience, never fail the call.
+                }
+                reply.success(null)
             }
 
             "setReadingMode" -> withValid(ArgValidator.setReadingMode(raw), reply) { args ->

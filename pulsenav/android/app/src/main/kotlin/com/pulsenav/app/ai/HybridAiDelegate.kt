@@ -35,6 +35,8 @@ class HybridAiDelegate(
     private val aiBackend: () -> String = { AiBackendSelector.GOOGLE_AI },
     private val contextCrop: () -> Bitmap? = { null },
     private val recognizeText: suspend (Bitmap) -> RecognizedText = { MlKitRequestOcr.recognize(it) },
+    /** Current `enable_cloud_fallback` value. When false, Format_Requests run `ONLY_ON_DEVICE`. */
+    private val cloudFallbackEnabled: () -> Boolean = { true },
 ) : AiDelegate {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -86,6 +88,16 @@ class HybridAiDelegate(
             DeterministicFallback.from(tokens).copy(inferenceMode = opts.inferenceMode).toMap(aiBackend()) +
                 ("rawOcrSnippet" to snippet)
         }
+    }
+
+    override suspend fun formatMessage(text: String, cloudModel: String, inferenceMode: String): FormatResult {
+        val mode = if (!cloudFallbackEnabled()) {
+            InferenceModeName.ONLY_ON_DEVICE
+        } else {
+            modeOf(inferenceMode) ?: InferenceModeName.PREFER_ON_DEVICE
+        }
+        // Run in the own scope so cancelAll() stops it; the caller's cancellation propagates through await().
+        return scope.async { extractor.formatMessage(text, cloudModel, mode) }.await()
     }
 
     override fun setReadingMode(mode: String) {

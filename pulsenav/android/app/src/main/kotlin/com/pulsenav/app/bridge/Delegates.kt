@@ -1,5 +1,7 @@
 package com.pulsenav.app.bridge
 
+import com.pulsenav.app.ai.FormatResult
+
 /** Camera pipeline hooks. The real CameraX implementation is wired in phase 3. */
 interface CameraDelegate {
     /** Returns true when the pipeline is running, false when permission is denied or no camera exists. */
@@ -31,6 +33,9 @@ interface AiDelegate {
     suspend fun runSmartGlance(args: Map<String, Any?>): Map<String, Any?>
     fun setReadingMode(mode: String)
     fun cancelAll()
+
+    /** Text-only Format_Request. [inferenceMode] is an `InferenceModeName` name (validated by [ArgValidator]). */
+    suspend fun formatMessage(text: String, cloudModel: String, inferenceMode: String): FormatResult
 }
 
 /** Runtime permission hooks. Both calls happen on the main thread. */
@@ -46,6 +51,9 @@ interface PermissionDelegate {
 interface ScreenDelegate {
     /** Adds or clears `FLAG_KEEP_SCREEN_ON` on the activity window. */
     fun setKeepScreenOn(on: Boolean)
+
+    /** Sets system gesture exclusion rects (`[left, top, right, bottom]` px). No-op below API 29. */
+    fun setGestureExclusionRects(rects: List<IntArray>) {}
 }
 
 class NoOpScreenDelegate : ScreenDelegate {
@@ -134,4 +142,6 @@ class NoOpAiDelegate : AiDelegate {
     override suspend fun runSmartGlance(args: Map<String, Any?>): Map<String, Any?> = emptyMap()
     override fun setReadingMode(mode: String) {}
     override fun cancelAll() {}
+    override suspend fun formatMessage(text: String, cloudModel: String, inferenceMode: String): FormatResult =
+        FormatResult.NoResult
 }

@@ -30,7 +30,7 @@ interface HybridModelGateway {
 }
 
 /** Explicit request purpose (requirement 6.53). The gateway never infers it from the mode. */
-enum class RequestPurpose { SmartGlance, DeepVerify }
+enum class RequestPurpose { SmartGlance, DeepVerify, FormatMessage }
 
 /**
  * Model cache key (requirements 6.54, 6.60): a Smart Glance and a Deep Verify request never share a model, and the
@@ -152,8 +152,10 @@ class RealHybridModelGateway(
                 temperature = 0.1f
                 val spec = specFor(purpose, modelName, thinking)
                 maxOutputTokens = spec.maxOutputTokens
-                responseMimeType = "application/json"
-                responseSchema = extractionSchema()
+                if (purpose != RequestPurpose.FormatMessage) {
+                    responseMimeType = "application/json"
+                    responseSchema = extractionSchema()
+                }
                 spec.thinking?.let { t ->
                     thinkingConfig = thinkingConfig {
                         when (t) {

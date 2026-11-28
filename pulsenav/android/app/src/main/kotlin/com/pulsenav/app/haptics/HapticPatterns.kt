@@ -53,6 +53,35 @@ object HapticPatterns {
         return Waveform(timings.toLongArray(), amps.toIntArray())
     }
 
+    /**
+     * Timings for the legacy `createWaveform(timings, repeat)` form used when the vibrator has no
+     * amplitude control. That form ignores amplitudes and alternates off/on starting with off, so a
+     * waveform whose first entry is a pulse would play inverted. Entries with amplitude above 0 become
+     * "on", entries of 0 ms are dropped, and neighbouring entries in the same state are merged. The
+     * result always starts with an "off" entry (0 ms when the waveform starts with a pulse). Returns
+     * null when the sizes differ or nothing would vibrate.
+     */
+    fun toLegacyPattern(timings: LongArray, amplitudes: IntArray): LongArray? {
+        if (timings.size != amplitudes.size) return null
+        val out = ArrayList<Long>()
+        out.add(0L)
+        var lastOn = false
+        var anyOn = false
+        for (i in timings.indices) {
+            val t = timings[i]
+            if (t <= 0L) continue
+            val on = amplitudes[i] > 0
+            if (on) anyOn = true
+            if (on == lastOn) {
+                out[out.size - 1] = out[out.size - 1] + t
+            } else {
+                out.add(t)
+                lastOn = on
+            }
+        }
+        return if (anyOn) out.toLongArray() else null
+    }
+
     /** Converts amplitudes to on/off: any amplitude above 0 becomes 255. */
     fun toOnOff(amplitudes: IntArray): IntArray = IntArray(amplitudes.size) { if (amplitudes[it] > 0) 255 else 0 }
 }

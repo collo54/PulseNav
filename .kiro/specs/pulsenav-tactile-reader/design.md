@@ -408,7 +408,7 @@ The snap and `pressConfirm` are the closest pair in duration. The snap only occu
 
 **Keep screen on.** A new bridge command `setKeepScreenOn(on: bool)` is validated by `ArgValidator.setKeepScreenOn` and calls `window.addFlags` or `clearFlags` with `FLAG_KEEP_SCREEN_ON` on the main thread. `LiveReaderScreen` sets it true together with `setVolumeKeysActive(true)` and false when it becomes inactive. `MainActivity.onDestroy` clears it. Without it the screen would time out and stop the camera and volume keys for a user who cannot touch the screen to wake it.
 
-**Volume key ownership.** Only `LiveReaderScreen` sets `volumeKeysActive` true. `CalibrationScreen` stops subscribing to `volumeKeyEvents`, never calls `setVolumeKeysActive`, and removes the help text "Volume up and down change the Morse unit"; its sliders are the only way to change the unit. On every other screen the volume keys are the system volume. `VolumeKeyEvent` drops `morseUnitMs` and gains `repeatCount` (default 0) and `otherKeyDown` (default false); `tryParse` stays strict (requirement 1.26).
+**Volume key ownership.** `LiveReaderScreen` sets `volumeKeysActive` true, and so do `TactileKeyboardScreen` and the `ShowScreen` it opens (tactile-keyboard spec). `LiveReaderScreen` stays the only screen where a volume key starts Smart Glance or Deep Verify. `CalibrationScreen` stops subscribing to `volumeKeyEvents`, never calls `setVolumeKeysActive`, and removes the help text "Volume up and down change the Morse unit"; its sliders are the only way to change the unit. On every other screen the volume keys are the system volume. `VolumeKeyEvent` drops `morseUnitMs` and gains `repeatCount` (default 0) and `otherKeyDown` (default false); `tryParse` stays strict (requirement 1.26).
 
 **Starting mode.** `ReaderState.mode` defaults to `ReadingMode.smartGlance` (it was `spell`). The mode is held in memory only, so every app start opens in Smart Glance, which includes new users. A caregiver can switch to Spell on screen. The pills and the two-finger gestures are unchanged.
 
@@ -921,7 +921,9 @@ class NativeBridgeService {
     String? inferenceModeOverride,           // debug only; null or one of the 4 Inference_Mode names
   });
   Future<void> setReadingMode(String mode);  // 'spell' | 'glance'
-  Future<void> setVolumeKeysActive(bool active); // true only while Live Reader is active
+  Future<String?> formatMessage({required String text, required String cloudModel, required String inferenceMode}); // tactile-keyboard spec; null for noResult
+  Future<void> setGestureExclusionRects(List<Map<String, int>> rects); // tactile-keyboard spec; left, top, right, bottom
+  Future<void> setVolumeKeysActive(bool active); // true only while Live Reader, Tactile Keyboard or its Show Screen is active
   Future<void> setKeepScreenOn(bool on);         // true while Live Reader is active (FLAG_KEEP_SCREEN_ON)
   Stream<VolumeKeyEvent> get volumeKeyEvents;    // {"type":"volumeKey","direction","repeatCount"?,"otherKeyDown"?}; malformed dropped
   Stream<TelemetryFrame> get telemetry;      // malformed events dropped
@@ -930,7 +932,7 @@ class NativeBridgeService {
 }
 ```
 
-Command surface. The MethodChannel carries exactly the commands in requirements 1.7 to 1.11: `startCameraPipeline`, `stopCameraPipeline`, `pulseMorse`, `pulseRawWaveform`, `pulseAlignmentTick`, `stopHaptics`, `runSmartGlance`, `setReadingMode`, `setVolumeKeysActive` and `setKeepScreenOn` (requirements 1.7 to 1.12 and 1.27). Flutter calls `setVolumeKeysActive(true)` and `setKeepScreenOn(true)` only when Live Reader becomes active, and `false` for both when it becomes inactive (Calibration no longer activates the volume keys). Kotlin stores the first value in `volumeKeysActive` and applies the second as `FLAG_KEEP_SCREEN_ON`. There is no separate AI configuration command. Flutter passes the resolved Remote Config values on each `runSmartGlance` call: `useCloudFallback` carries `enable_cloud_fallback`, `maxWords` carries `max_distilled_words`, `deepVerify` selects the Deep Verify path (default false), and the optional `cloudModel` and `inferenceMode` carry the model name and the resolved `ai_inference_mode`. When `deepVerify` is true, Flutter puts the resolved `deep_verify_model` in `cloudModel`, and Kotlin uses `PREFER_IN_CLOUD` regardless of `inferenceMode`. Because Flutter resolves them per request, a Remote Config change applies to the next request (requirement 5.5) with no extra message. When `cloudModel` is absent, Kotlin uses its compiled default for the path (`gemini-3.8-flash`, or `gemini-4-hydrogen` for Deep Verify), and when `inferenceMode` is absent it uses `PREFER_ON_DEVICE`. The SDK's routing picks on-device or cloud for each request, so no separate command is needed to choose a route.
+Command surface. The MethodChannel carries exactly the commands in requirements 1.7 to 1.11: `startCameraPipeline`, `stopCameraPipeline`, `pulseMorse`, `pulseRawWaveform`, `pulseAlignmentTick`, `stopHaptics`, `runSmartGlance`, `setReadingMode`, `setVolumeKeysActive`, `setKeepScreenOn`, `formatMessage` and `setGestureExclusionRects` (requirements 1.7 to 1.12 and 1.27; the last two are defined by the tactile-keyboard spec). Flutter calls `setVolumeKeysActive(true)` and `setKeepScreenOn(true)` only when Live Reader, the Tactile Keyboard screen or its Show Screen becomes active, and `false` for both when it becomes inactive (Calibration never activates the volume keys, and only Live Reader starts Smart Glance or Deep Verify from a volume key). Kotlin stores the first value in `volumeKeysActive` and applies the second as `FLAG_KEEP_SCREEN_ON`. There is no separate AI configuration command. Flutter passes the resolved Remote Config values on each `runSmartGlance` call: `useCloudFallback` carries `enable_cloud_fallback`, `maxWords` carries `max_distilled_words`, `deepVerify` selects the Deep Verify path (default false), and the optional `cloudModel` and `inferenceMode` carry the model name and the resolved `ai_inference_mode`. When `deepVerify` is true, Flutter puts the resolved `deep_verify_model` in `cloudModel`, and Kotlin uses `PREFER_IN_CLOUD` regardless of `inferenceMode`. Because Flutter resolves them per request, a Remote Config change applies to the next request (requirement 5.5) with no extra message. When `cloudModel` is absent, Kotlin uses its compiled default for the path (`gemini-3.8-flash`, or `gemini-4-hydrogen` for Deep Verify), and when `inferenceMode` is absent it uses `PREFER_ON_DEVICE`. The SDK's routing picks on-device or cloud for each request, so no separate command is needed to choose a route.
 
 The channel also carries `"volumeKey"` events (`{"type":"volumeKey","direction":"up"|"down","repeatCount":int?,"otherKeyDown":bool?}`, requirements 1.25 and 1.26), which `VolumeKeyEvent.tryParse` parses strictly and `TelemetryFrame.tryParse` ignores. The telemetry EventChannel carries three other event types, distinguished by a `type` key: `"frame"` (a TelemetryFrame), `"model"` (on-device model state: `checkStatus` result and download states `DownloadStarted`, `DownloadInProgress`, `DownloadCompleted`, `DownloadFailed`) and `"route"` (a RouteEvent, see Hybrid Routing). `TelemetryFrame.tryParse` only accepts `type == "frame"` events and returns `null` for anything else. `RouteEvent.tryParse` does the same for `"route"`.
 
@@ -1138,7 +1140,8 @@ class PulseNavBridge(activity: ComponentActivity, messenger: BinaryMessenger) {
     fun shutdownHardware()
     val volumeKeysActive: Boolean
     // MethodChannel handler: startCameraPipeline, stopCameraPipeline, pulseMorse, pulseRawWaveform,
-    // pulseAlignmentTick, stopHaptics, runSmartGlance, setReadingMode, setVolumeKeysActive, setKeepScreenOn
+    // pulseAlignmentTick, stopHaptics, runSmartGlance, setReadingMode, setVolumeKeysActive, setKeepScreenOn,
+    // formatMessage, setGestureExclusionRects (the last two are defined by the tactile-keyboard spec)
     // EventChannel stream handler: emits {"type":"frame",...} and {"type":"model",...}
 }
 
@@ -1150,6 +1153,8 @@ object ArgValidator {
     fun runSmartGlance(raw: Map<*, *>?): Result        // useCloudFallback (bool), maxWords (int), optional deepVerify (bool, absent means false), optional cloudModel (String), inferenceMode and inferenceModeOverride: absent, null or one of the 4 mode names
     fun setVolumeKeysActive(raw: Map<*, *>?): Result   // active (bool)
     fun setKeepScreenOn(raw: Map<*, *>?): Result       // on (bool)
+    fun formatMessage(raw: Map<*, *>?): Result         // text (1 to 100 supported characters), cloudModel (String), inferenceMode (one of the 4 names); tactile-keyboard spec
+    fun setGestureExclusionRects(raw: Map<*, *>?): Result // list of rects with integer left, top, right, bottom; tactile-keyboard spec
 }
 ```
 
