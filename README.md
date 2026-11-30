@@ -83,9 +83,9 @@ Full setup is in [`pulsenav/README.md`](pulsenav/README.md). It covers the Flutt
 
 ## Install the release APK
 
-Download: <APK URL to be added>
+Download: [PulseNav on GitHub Releases](https://github.com/collo54/PulseNav/releases/latest). Each release lists the APKs and a `SHA256SUMS.txt` file to check the download.
 
-1. Pick the file for your phone. Use `app-arm64-v8a-release.apk` on most phones. Use `app-armeabi-v7a-release.apk` on older 32-bit phones.
+1. Pick the file for your phone. Use `pulsenav-<version>-arm64-v8a.apk` on most phones. Use `pulsenav-<version>-armeabi-v7a.apk` on older 32-bit phones. The `x86_64` file is for emulators only.
 2. Uninstall any earlier PulseNav build signed with a different key.
 3. Allow installs from your browser or file manager, then open the APK.
 4. For the Message Reader, turn on Notification access for PulseNav. On Android 13 and later a sideloaded app first needs App info, then the menu, then **Allow restricted settings**.

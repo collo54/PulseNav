@@ -496,6 +496,22 @@ The files are in `build/app/outputs/flutter-apk/`:
 - `app-arm64-v8a-release.apk`: publish this one. It fits almost all current phones.
 - `app-armeabi-v7a-release.apk`: publish it as well for older 32-bit phones.
 
+### Publish a GitHub Release
+
+The APKs are published as GitHub Release assets at https://github.com/collo54/PulseNav/releases/latest, never committed. The workspace `.gitignore` excludes `releases/`, `*.apk` and `*.aab`. From the workspace root, with the [GitHub CLI](https://cli.github.com/) logged in (`gh auth login`):
+
+```powershell
+$v = "v1.0.0"
+New-Item -ItemType Directory -Force "releases\$v"
+foreach ($abi in "arm64-v8a","armeabi-v7a","x86_64") { Copy-Item "pulsenav\build\app\outputs\flutter-apk\app-$abi-release.apk" "releases\$v\pulsenav-$v-$abi.apk" }
+Get-ChildItem "releases\$v\*.apk" | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content "releases\$v\SHA256SUMS.txt"
+gh release create $v --title "PulseNav $v" --notes-file "releases\$v\RELEASE_NOTES.md" --draft
+gh release upload $v "releases\$v\SHA256SUMS.txt" (Get-ChildItem "releases\$v\*.apk")
+gh release edit $v --draft=false --latest
+```
+
+On a slow connection, upload the APKs one at a time. The website Download page links to `releases/latest` (`lib/core/download_urls.dart`), so a new release needs no code change.
+
 ### How judges install it
 
 1. Download the APK on the phone.

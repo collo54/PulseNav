@@ -1,6 +1,6 @@
 /// External download link for the app.
 abstract final class DownloadUrls {
-  /// A GitHub release or Drive link the owner fills in before the first deploy
-  /// of the Download page. Never a file hosted on the Project_Website.
-  static const String externalDownload = '[[OWNER: external_download_url]]';
+  /// The GitHub Releases page; `latest` always points to the newest release.
+  /// Never a file hosted on the Project_Website.
+  static const String externalDownload = 'https://github.com/collo54/PulseNav/releases/latest';
 }
