@@ -17,8 +17,10 @@ import '../ui/app_spacing.dart';
 import '../ui/app_typography.dart';
 import '../ui/haptics/tactile_feedback.dart';
 import '../ui/widgets/accessible_control.dart';
+import '../ui/screens/policy_viewer_screen.dart';
 import '../ui/screens/tactile_keyboard_screen.dart';
 import '../ui/widgets/editorial_card.dart';
+import '../ui/widgets/messages_card.dart';
 import '../ui/widgets/screen_title.dart';
 
 /// Calibration and Sensitivity screen: Morse unit and inter-letter gap,
@@ -40,6 +42,8 @@ class _CalibrationScreenState extends ConsumerState<CalibrationScreen> {
   double? _dragGap;
   DateTime? _lastOpenAt;
   bool _keyboardOpen = false;
+  DateTime? _lastPolicyOpenAt;
+  bool _policyOpen = false;
 
   @override
   void initState() {
@@ -75,6 +79,30 @@ class _CalibrationScreenState extends ConsumerState<CalibrationScreen> {
     } finally {
       _keyboardOpen = false;
       _lastOpenAt = null;
+    }
+  }
+
+  /// Pushes the policy viewer; ignores a second press within 500 ms
+  /// and while the pushed route is still open (requirement 23.18).
+  Future<void> _openPolicyDebounced(PolicyDocument document) async {
+    final now = ref.read(keyboardClockProvider)();
+    final last = _lastPolicyOpenAt;
+    if (last != null &&
+        now.difference(last) < const Duration(milliseconds: 500)) {
+      return;
+    }
+    if (_policyOpen) return;
+    _lastPolicyOpenAt = now;
+    _policyOpen = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => PolicyViewerScreen(document: document),
+        ),
+      );
+    } finally {
+      _policyOpen = false;
+      _lastPolicyOpenAt = null;
     }
   }
 
@@ -179,6 +207,52 @@ class _CalibrationScreenState extends ConsumerState<CalibrationScreen> {
                                 .read(tactileFeedbackProvider)
                                 .tactileConfirm(),
                             onPressed: _openKeyboardDebounced,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  const MessagesCard(),
+                  const SizedBox(height: AppSpacing.md),
+                  EditorialCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            'Privacy and terms',
+                            style: AppTypography.cardTitle
+                                .copyWith(color: palette.ink),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        SizedBox(
+                          width: double.infinity,
+                          child: AccessibleControl(
+                            label: 'Privacy policy',
+                            fullWidth: true,
+                            stateText: 'Ready',
+                            onPressedHaptic: () => ref
+                                .read(tactileFeedbackProvider)
+                                .tactileConfirm(),
+                            onPressed: () => unawaited(
+                                _openPolicyDebounced(PolicyDocument.privacy)),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        SizedBox(
+                          width: double.infinity,
+                          child: AccessibleControl(
+                            label: 'Terms and conditions',
+                            fullWidth: true,
+                            stateText: 'Ready',
+                            onPressedHaptic: () => ref
+                                .read(tactileFeedbackProvider)
+                                .tactileConfirm(),
+                            onPressed: () => unawaited(
+                                _openPolicyDebounced(PolicyDocument.terms)),
                           ),
                         ),
                       ],

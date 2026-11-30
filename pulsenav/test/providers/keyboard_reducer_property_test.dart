@@ -171,6 +171,11 @@ void main() {
               expect(next, s);
               expect(fx, isEmpty);
             }
+          case KeyboardMode.destination:
+      case KeyboardMode.contactPage:
+            // Not generated here (mode index is taken modulo 3); covered by
+            // the Destination_Mode tests.
+            break;
         }
       },
       maxExamples: 300,

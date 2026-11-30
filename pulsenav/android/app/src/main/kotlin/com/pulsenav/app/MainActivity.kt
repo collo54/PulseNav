@@ -19,7 +19,15 @@ import com.pulsenav.app.bridge.CameraPermissionCoordinator
 import com.pulsenav.app.bridge.PermissionDelegate
 import com.pulsenav.app.bridge.PulseNavBridge
 import com.pulsenav.app.bridge.ScreenDelegate
+import com.pulsenav.app.bridge.AndroidContactsDelegate
 import com.pulsenav.app.bridge.WiredBridge
+import com.pulsenav.app.notifications.ContactPermissionCoordinator
+import com.pulsenav.app.notifications.PendingPickCoordinator
+import com.pulsenav.app.notifications.PickOutcome
+import com.pulsenav.app.notifications.PickPhoneContract
+import com.pulsenav.app.notifications.RecipientTokenStore
+import com.pulsenav.app.notifications.readPickedContact
+import java.util.concurrent.Executors
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 
@@ -43,6 +51,50 @@ class MainActivity : FlutterFragmentActivity() {
         },
         isReady = { lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && !isFinishing },
         launch = { permissionLauncher.launch(Manifest.permission.CAMERA) },
+    )
+
+    private val contactPermissionLauncher: ActivityResultLauncher<String> =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            contactPermission.onResult(granted)
+        }
+
+    private val contactPickLauncher: ActivityResultLauncher<Unit?> =
+        registerForActivityResult(PickPhoneContract()) { uri -> contactPicker.onResult(uri) }
+
+    private val contactPermission = ContactPermissionCoordinator(
+        isGranted = {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) ==
+                PackageManager.PERMISSION_GRANTED
+        },
+        shouldShowRationale = {
+            ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.READ_CONTACTS)
+        },
+        isReady = { lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && !isFinishing },
+        launch = { contactPermissionLauncher.launch(Manifest.permission.READ_CONTACTS) },
+        wasAsked = { getSharedPreferences("contact_permission", MODE_PRIVATE).getBoolean("asked", false) },
+        markAsked = { getSharedPreferences("contact_permission", MODE_PRIVATE).edit().putBoolean("asked", true).apply() },
+    )
+
+    private val recipientTokens = RecipientTokenStore()
+    private val pickExecutor = Executors.newSingleThreadExecutor()
+
+    private val contactPicker = PendingPickCoordinator<Uri>(
+        isReady = { lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) && !isFinishing },
+        launch = { contactPickLauncher.launch(null) },
+        resolve = { uri -> readPickedContact(contentResolver, uri) },
+        tokens = recipientTokens,
+        background = { task -> pickExecutor.execute(task) },
+    )
+
+    private val contactsDelegate = AndroidContactsDelegate(
+        resolver = { contentResolver },
+        granted = {
+            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) ==
+                PackageManager.PERMISSION_GRANTED
+        },
+        permission = contactPermission,
+        picker = contactPicker,
+        pickTokens = recipientTokens,
     )
 
     private val permissionDelegate = object : PermissionDelegate {
@@ -82,7 +134,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         bridge?.dispose()
-        wired = BridgeFactory.create(this, flutterEngine.dartExecutor.binaryMessenger, flutterEngine.renderer, permissionDelegate, screenDelegate)
+        wired = BridgeFactory.create(this, flutterEngine.dartExecutor.binaryMessenger, flutterEngine.renderer, permissionDelegate, screenDelegate, contactsDelegate)
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
@@ -105,6 +157,12 @@ class MainActivity : FlutterFragmentActivity() {
         wired?.onForeground()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Clears the pending hand-off flag; Dart plays handoffReturned() from its own lifecycle callback.
+        bridge?.onActivityResumed()
+    }
+
     override fun onPause() {
         bridge?.shutdownHardware()
         super.onPause()
@@ -112,6 +170,11 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onDestroy() {
         cameraPermission.drain(CameraPermissionCoordinator.DENIED)
+        contactPermission.drain(ContactPermissionCoordinator.DENIED)
+        contactPicker.drain(PickOutcome.Cancelled)
+        contactsDelegate.clearList()
+        recipientTokens.clear()
+        pickExecutor.shutdown()
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         bridge?.shutdownHardware()
         super.onDestroy()

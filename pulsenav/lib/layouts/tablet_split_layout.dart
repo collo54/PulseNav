@@ -40,10 +40,10 @@ class TabletSplitLayout extends StatelessWidget {
               child: SingleChildScrollView(
                 child: Column(
                   children: [
-                    oscilloscope ??
-                        const PlaceholderPanel(
-                            label: 'Live Morse Oscilloscope'),
-                    const SizedBox(height: AppSpacing.md),
+                    if (oscilloscope != null) ...[
+                      oscilloscope!,
+                      const SizedBox(height: AppSpacing.md),
+                    ],
                     const AiDistillationCard(),
                     const SizedBox(height: AppSpacing.md),
                     quickControls ??

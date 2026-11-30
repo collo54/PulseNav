@@ -254,7 +254,8 @@ class ReviewReplayTap extends KeyboardEvent {}
 | Review | `ReviewConfirm` | Review (Show_Screen opens) | - | sentShown cue once, open Show_Screen (10.1, 11.13) |
 | Review | `ReviewDiscard` | Compose | - | deleted cue, buffer unchanged (10.2) |
 | Review | `ReviewReplayTap` | Review | no playback running | pulse Formatted_Message again (10.4) |
-| Review | volume key / long press / two-finger tap / swipe right or vertical | Review | - | Ignore: no cue, no state change (10.5) |
+| Review | volume key / two-finger tap / swipe right or vertical | Review | - | Ignore: no cue, no state change (10.5) |
+| Review | long press | Destination_Mode | - | enter Destination_Mode (10.5; requirement 9 of the incoming-message-reader spec) |
 | any | screen closed | Compose (fresh) | - | cancel in-flight request, discard buffer and message (14.3) |
 
 This table is the single source of truth the widget layer and the Kotlin bridge calls are built from; it is also what Property 12 (state-machine invariants) below checks computationally rather than by enumeration.
@@ -635,7 +636,7 @@ No new Firestore model, no `ScanSessionRecord` field, and no `TactilePreferences
 
 **Widget tests (`flutter_test`, fakes from `test/support/fakes.dart`):**
 
-- `CalibrationScreen`: "Tactile keyboard" card renders below the Morse cards and above the debug card, "Account" card is gone, pushes `TactileKeyboardScreen` once per press within 500 ms, at 360dp width and 200% font scale with no overflow, in Light/Dark/High-Contrast.
+- `CalibrationScreen`: "Tactile keyboard" card renders below the Morse cards, the "Messages" card directly below it (incoming-message-reader requirement 2), and both above the debug card, "Account" card is gone, pushes `TactileKeyboardScreen` once per press within 500 ms, at 360dp width and 200% font scale with no overflow, in Light/Dark/High-Contrast.
 - `TactileKeyboardScreen`: gesture-to-event mapping (simulated `onPointerDown/Move/Up` sequences reproduce explore/commit/delete/clear/long-press exactly as the table specifies), semantics labels and live-region announcements, focus order, `setVolumeKeysActive`/`setKeepScreenOn` lifecycle calls using `FakeNativeBridge` (extended with a `formatMessage` stub the same way `runSmartGlance` is stubbed today), layout at 360dp/200% font/portrait+landscape/all three palettes.
 - Volume keys on `TactileKeyboardScreen`: using `FakeNativeBridge`, emit volumeKey events (up and down, repeatCount 0) in Compose, Formatting and Review and assert that `runSmartGlance` is never called and its call list stays empty (requirement 4 criterion 3). Also assert: Formatting with repeatCount 0 and otherKeyDown false plays `busyBuzz()` once and changes nothing (9.3); Formatting with repeatCount > 0 plays nothing (9.4); Ignore in Compose or Review plays nothing (4.10); no event while the `ShowScreen` is shown changes anything or plays a pattern (4.13).
 - `ShowScreen`: clipboard call (via a fake `Clipboard` handler), Done_Control behavior, orientation/font-scale re-render without re-copying or re-playing `sentShown()`.

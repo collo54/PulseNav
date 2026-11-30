@@ -7,13 +7,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/ai_orchestrator.dart';
 import '../core/format_sanitizer.dart';
 import '../core/keyboard_mode.dart';
+import '../core/contact_volume_action.dart';
+import '../core/destination_volume_action.dart';
 import '../core/keyboard_volume_action.dart';
+import '../datamodels/destination_option.dart';
+import '../datamodels/incoming_message.dart';
 import '../datamodels/keyboard_state.dart';
+import '../datamodels/message_bridge_models.dart';
 import '../datamodels/route_event.dart';
 import '../datamodels/volume_key_event.dart';
 import '../services/native_bridge_provider.dart';
 import '../services/native_bridge_service.dart';
 import '../ui/keyboard_haptic_signatures.dart';
+import '../ui/message_haptic_signatures.dart';
 import '../ui/morse_haptic_signatures.dart';
 import 'inference_override_provider.dart';
 import 'preferences_provider.dart';
@@ -47,6 +53,19 @@ final keyboardTimerFactoryProvider =
 final keyboardDebounceMsProvider =
     Provider<int>((ref) => kKeyboardDebounceDefaultMs);
 
+/// Whether the phone number of a message's sender can be derived (requirement
+/// 11.2). The number never reaches Dart, so the default offers Message_Sender
+/// for every Reply_Target and the bridge answers `no_number` when none exists.
+/// First Confirmation_Id of this app run (requirement 9.15). The Kotlin
+/// ConfirmationLedger keeps used ids for the whole process, so ids must never
+/// repeat across screen opens or Flutter engine restarts. Seeded from the
+/// clock; tests override it with 0.
+final keyboardConfirmationSeedProvider = Provider<int>(
+    (ref) => DateTime.now().millisecondsSinceEpoch % 1000000000);
+
+final senderNumberAvailableProvider =
+    Provider<bool Function(IncomingMessage message)>((ref) => (_) => true);
+
 /// One announcement for a semantics live region. [id] changes on every call
 /// so an identical text is announced again.
 class KeyboardAnnouncement {
@@ -79,11 +98,24 @@ final keyboardAnnouncementProvider =
 class KeyboardNotifier extends Notifier<KeyboardState> {
   int _formatGen = 0;
   int _playGen = 0;
+  int _sendGen = 0;
+  bool _handOffInFlight = false;
+  bool _pausedDuringHandOff = false;
+  bool _awaitingResume = false;
+  bool _resumedDuringHandOff = false;
   bool _open = false;
+  int _contactGen = 0;
+  bool _contactListRequested = false;
   Timer? _pageNumberTimer;
   Timer? _morseTimer;
   StreamSubscription<VolumeKeyEvent>? _volumeSub;
   DateTime? _lastAcceptedPressAt;
+
+  /// Highest Confirmation_Id used so far. Survives every state reset.
+  int? _lastConfirmationId;
+
+  int get _confirmationFloor =>
+      (_lastConfirmationId ??= ref.read(keyboardConfirmationSeedProvider))!;
 
   @override
   KeyboardState build() {
@@ -104,10 +136,14 @@ class KeyboardNotifier extends Notifier<KeyboardState> {
 
   /// Screen opened: fresh state, ready pattern once, hardware keys on
   /// (requirements 14.1, 14.4, 4.1, 4.2).
-  void open() {
+  ///
+  /// [replyTarget] is the preset Reply_Target when the screen opens from the
+  /// reader (requirement 2.12).
+  void open({IncomingMessage? replyTarget}) {
     _cancelAll();
     _open = true;
-    state = const KeyboardState();
+    state = KeyboardState(
+        replyTarget: replyTarget, confirmationId: _confirmationFloor);
     ref.read(keyboardAnnouncementProvider.notifier).clear();
     unawaited(_safe(() => _bridge.setVolumeKeysActive(true)));
     unawaited(_safe(() => _bridge.setKeepScreenOn(true)));
@@ -125,6 +161,7 @@ class KeyboardNotifier extends Notifier<KeyboardState> {
     unawaited(_safe(() => _bridge.setKeepScreenOn(false)));
     unawaited(_safe(() => _bridge.setVolumeKeysActive(false)));
     unawaited(_safe(_bridge.stopHaptics));
+    _clearContactListInKotlin();
     try {
       state = const KeyboardState();
     } catch (_) {
@@ -135,13 +172,51 @@ class KeyboardNotifier extends Notifier<KeyboardState> {
 
   /// Main_Activity onPause (requirements 14.5, 5.6). The buffer stays.
   void onAppPaused() {
+    if (_handOffInFlight || _awaitingResume) _pausedDuringHandOff = true;
     _cancelPageDebounce();
     _cancelMorseTimer();
     _playGen++;
     unawaited(_safe(_bridge.stopHaptics));
   }
 
+  /// Main_Activity onResume. After a hand-off that returned `launched` it
+  /// plays handoffReturned() and returns to Review (requirement 11.13).
+  void onAppResumed() {
+    if (!_open) return;
+    if (!_pausedDuringHandOff) {
+      // READ_CONTACTS may have been revoked in the system settings
+      // (requirement 12.22).
+      if (state.mode == KeyboardMode.contactPage) {
+        unawaited(_checkContactPermission());
+      }
+      return;
+    }
+    if (_awaitingResume) {
+      _clearHandOffFlags();
+      _dispatch(const HandOffReturned());
+    } else if (_handOffInFlight) {
+      // Back before the `launched` reply arrived.
+      _resumedDuringHandOff = true;
+    }
+  }
+
+  void _clearHandOffFlags() {
+    _handOffInFlight = false;
+    _pausedDuringHandOff = false;
+    _awaitingResume = false;
+    _resumedDuringHandOff = false;
+  }
+
+  /// "Replying to [sender]" or "No message to reply to" (requirement 2.12).
+  String get replyTargetText {
+    final t = state.replyTarget;
+    return t == null ? 'No message to reply to' : 'Replying to ${t.sender}';
+  }
+
   void _cancelAll() {
+    _contactGen++;
+    _sendGen++;
+    _clearHandOffFlags();
     _formatGen++;
     _playGen++;
     _cancelPageDebounce();
@@ -170,6 +245,49 @@ class KeyboardNotifier extends Notifier<KeyboardState> {
   void onReviewConfirm() => _dispatch(const ReviewConfirm());
   void onReviewDiscard() => _dispatch(const ReviewDiscard());
   void onReviewReplayTap() => _dispatch(const ReviewReplayTap());
+
+  /// Long press accepted in Review: opens Destination_Mode. Without a preset
+  /// Reply_Target it looks up the newest message that can be replied to.
+  Future<void> onDestinationLongPress() async {
+    if (state.mode != KeyboardMode.review || state.showScreenOpen) return;
+    var messages = const <IncomingMessage>[];
+    if (state.replyTarget == null) {
+      try {
+        messages = await _bridge.listMessages();
+      } catch (e) {
+        debugPrint('listMessages failed: ${e.runtimeType}');
+      }
+      if (!_open ||
+          state.mode != KeyboardMode.review ||
+          state.showScreenOpen) {
+        return;
+      }
+    }
+    _dispatch(DestinationLongPressAccepted(
+      messages: messages,
+      senderNumberAvailable: ref.read(senderNumberAvailableProvider),
+    ));
+  }
+
+  void onDestinationReplayTap() => _dispatch(const DestinationReplayTap());
+  void onDestinationDoubleTap() => _dispatch(const DestinationDoubleTap());
+  void onDestinationSwipeLeft() {
+    _dispatch(const DestinationSwipeLeft());
+  }
+
+  void onContactTap(int quadrant) => _dispatch(ContactTap(quadrant));
+  void onContactDoubleTap(int quadrant) =>
+      _dispatch(ContactDoubleTap(quadrant));
+  void onContactEmptyQuadrantTap() =>
+      _dispatch(const ContactEmptyQuadrantTap());
+  void onContactSwipeLeft() => _dispatch(const ContactSwipeLeft());
+
+  /// A volume key already evaluated by [ContactVolumeAction.decide], or a
+  /// semantics "Next page" / "Previous page" action.
+  void onContactVolumeKeyAccepted(ContactVolumeActionKind kind) {
+    if (kind == ContactVolumeActionKind.ignore) return;
+    _dispatch(ContactVolumeKeyAccepted(kind));
+  }
 
   /// A volume key already evaluated by [KeyboardVolumeAction.decide], or a
   /// semantics "Next page" / "Previous page" action.
@@ -213,6 +331,27 @@ class KeyboardNotifier extends Notifier<KeyboardState> {
       return;
     }
 
+    if (state.mode == KeyboardMode.destination) {
+      final dKind = DestinationVolumeAction.decide(
+        direction: e.direction,
+        repeatCount: e.repeatCount,
+        otherKeyDown: e.otherKeyDown,
+      );
+      if (dKind == DestinationVolumeActionKind.ignore) return;
+      _dispatch(DestinationVolumeKeyAccepted(dKind));
+      return;
+    }
+
+    if (state.mode == KeyboardMode.contactPage) {
+      onContactVolumeKeyAccepted(ContactVolumeAction.decide(
+        direction: e.direction,
+        repeatCount: e.repeatCount,
+        otherKeyDown: e.otherKeyDown,
+        inContactPageMode: state.mode == KeyboardMode.contactPage,
+      ));
+      return;
+    }
+
     final kind = KeyboardVolumeAction.decide(
       direction: e.direction,
       repeatCount: e.repeatCount,
@@ -227,7 +366,14 @@ class KeyboardNotifier extends Notifier<KeyboardState> {
 
   void _dispatch(KeyboardEvent event) {
     final prev = state;
-    final (next, effects) = KeyboardReducer.reduce(prev, event);
+    var (next, effects) = KeyboardReducer.reduce(prev, event);
+    // A reset inside the reducer (for example ShowScreenClosed) must not
+    // lower the Confirmation_Id, or the next send repeats a used id.
+    if (next.confirmationId > _confirmationFloor) {
+      _lastConfirmationId = next.confirmationId;
+    } else if (next.confirmationId < _confirmationFloor) {
+      next = next.copyWith(confirmationId: _confirmationFloor);
+    }
     state = next;
     _announceChanges(prev, next, event);
     for (final effect in effects) {
@@ -273,14 +419,16 @@ class KeyboardNotifier extends Notifier<KeyboardState> {
         unawaited(_safe(_bridge.stopHaptics));
       case StartFormatRequest(:final text):
         unawaited(_startFormat(text));
-      case PulseMorse(:final text, :final afterCue):
+      case PulseMorse(:final text, :final afterCue, :final afterCueOf):
         if (afterCue) {
-          // Starts one inter-letter gap after the formatted-ready cue ends.
+          // Starts one inter-letter gap after the preceding cue ends
+          // (formatted-ready unless the effect names another cue).
           _scheduleMorse(
             text,
             Duration(
-              milliseconds:
-                  _totalMs(KeyboardHapticSignatures.formattedReady()),
+              milliseconds: _totalMs(
+                _waveformFor(afterCueOf ?? KeyboardCue.formattedReady),
+              ),
             ),
           );
         } else if (text.isNotEmpty) {
@@ -295,6 +443,304 @@ class KeyboardNotifier extends Notifier<KeyboardState> {
       case OpenShowScreen():
         // The screen opens the route when it sees `showScreenOpen`.
         break;
+      case StartSendAttempt():
+        unawaited(_runSendAttempt(effect));
+      case PulseMorseAfterGap(:final text):
+        _scheduleMorse(text, Duration.zero);
+      case LoadContactPage(:final page):
+        unawaited(_loadContactPage(page));
+      case StartContactSend():
+        unawaited(_runContactSend(effect));
+      case ClearContactList():
+        _contactGen++;
+        _clearContactListInKotlin();
+    }
+  }
+
+  // --------------------------------------------------------- contact page
+
+  void _clearContactListInKotlin() {
+    if (!_contactListRequested) return;
+    _contactListRequested = false;
+    unawaited(_safe(() async => await _bridge.clearContactList()));
+  }
+
+  /// Reads the permission on resume. A failed read counts as revoked.
+  Future<void> _checkContactPermission() async {
+    final gen = _contactGen;
+    var granted = false;
+    try {
+      granted = (await _bridge.getContactPermissionState())?.granted ?? false;
+    } catch (e) {
+      debugPrint('contact permission check failed: ${e.runtimeType}');
+    }
+    if (granted ||
+        !_open ||
+        gen != _contactGen ||
+        state.mode != KeyboardMode.contactPage) {
+      return;
+    }
+    _dispatch(const ContactRevoked());
+  }
+
+  /// Loads [page] of the contact list while in Contact_Page_Mode.
+  Future<void> _loadContactPage(int page) async {
+    final gen = _contactGen;
+    _contactListRequested = true;
+    var result = ContactPage.failed;
+    try {
+      result = await _bridge.listContactPage(page);
+    } catch (e) {
+      debugPrint('listContactPage failed: ${e.runtimeType}');
+    }
+    if (!_open ||
+        gen != _contactGen ||
+        state.mode != KeyboardMode.contactPage ||
+        state.contactPage != page) {
+      return;
+    }
+    switch (result.status) {
+      case ContactPageStatus.ok:
+        if (result.total < 1) {
+          _dispatch(const ContactPageFailed(ContactFailure.empty));
+          return;
+        }
+        _dispatch(ContactPageLoaded(
+          page: page,
+          entries: result.entries,
+          total: result.total,
+          pageCount: result.pageCount,
+        ));
+      case ContactPageStatus.noPermission:
+        _dispatch(const ContactRevoked());
+      case ContactPageStatus.failed:
+        _dispatch(const ContactPageFailed(ContactFailure.unreadable));
+    }
+  }
+
+  /// The Contact option was selected in Destination_Mode (requirements 12.1,
+  /// 11.9): with READ_CONTACTS granted it opens Contact_Page_Mode, otherwise
+  /// it uses the system picker.
+  Future<void> _selectContactOption(StartSendAttempt a, int gen) async {
+    bool current() => gen == _sendGen && _open;
+    var granted = false;
+    try {
+      granted = (await _bridge.getContactPermissionState())?.granted ?? false;
+    } catch (e) {
+      debugPrint('contact permission check failed: ${e.runtimeType}');
+    }
+    if (!current()) return;
+
+    if (granted) {
+      _contactListRequested = true;
+      var result = ContactPage.failed;
+      try {
+        result = await _bridge.listContactPage(1);
+      } catch (e) {
+        debugPrint('listContactPage failed: ${e.runtimeType}');
+      }
+      if (!current()) return;
+      switch (result.status) {
+        case ContactPageStatus.ok:
+          _dispatch(result.total >= 1
+              ? ContactPageLoaded(
+                  page: 1,
+                  entries: result.entries,
+                  total: result.total,
+                  pageCount: result.pageCount,
+                )
+              : const ContactPageFailed(ContactFailure.empty));
+          return;
+        case ContactPageStatus.failed:
+          _dispatch(const ContactPageFailed(ContactFailure.unreadable));
+          return;
+        case ContactPageStatus.noPermission:
+          break; // revoked meanwhile: use the picker
+      }
+    }
+
+    var pick = PickContactResult.failed;
+    try {
+      pick = await _bridge.pickContact();
+    } catch (e) {
+      debugPrint('pickContact failed: ${e.runtimeType}');
+    }
+    if (!current()) return;
+    final token = pick.token;
+    switch (pick.outcome) {
+      case PickContactOutcome.picked when token != null:
+        _dispatch(const ContactLoadingEnded());
+        await _handOff(
+          a,
+          gen,
+          () => _bridge.launchSmsCompose(
+            recipient: SmsRecipient(SmsRecipientKind.contactToken, token),
+            text: a.text,
+            confirmationId: a.confirmationId,
+          ),
+        );
+      case PickContactOutcome.cancelled:
+        _dispatch(const SendAttemptFinished());
+      case PickContactOutcome.picked:
+      case PickContactOutcome.failed:
+        _failAttempt(a);
+    }
+  }
+
+  /// Double tap on a Contact_Entry (requirement 12.16): one
+  /// `launchSmsCompose` with the `contactEntry` recipient.
+  Future<void> _runContactSend(StartContactSend c) async {
+    final gen = ++_sendGen;
+    bool current() => gen == _sendGen && _open;
+    final a = StartSendAttempt(
+      option: DestinationOptionKind.contact,
+      confirmationId: c.confirmationId,
+      messageId: null,
+      text: c.text,
+    );
+    HandOffResult? last;
+    try {
+      await _handOff(a, gen, () async {
+        final r = await _bridge.launchSmsCompose(
+          recipient: SmsRecipient(SmsRecipientKind.contactEntry, c.token),
+          text: c.text,
+          confirmationId: c.confirmationId,
+        );
+        last = r;
+        return r;
+      });
+    } catch (e) {
+      debugPrint('contact send failed: ${e.runtimeType}');
+      if (current()) _failAttempt(a);
+      return;
+    }
+    // The token left the list: ask for the current page again, which
+    // rebuilds it (requirement 12.26).
+    if (last == HandOffResult.noNumber &&
+        current() &&
+        state.mode == KeyboardMode.contactPage) {
+      unawaited(_loadContactPage(state.contactPage));
+    }
+  }
+
+  // ---------------------------------------------------------- send attempt
+
+  /// Runs one Send_Attempt (requirements 10, 11). Any failure ends in
+  /// [_failAttempt]; nothing here throws.
+  Future<void> _runSendAttempt(StartSendAttempt a) async {
+    final gen = ++_sendGen;
+    bool current() => gen == _sendGen && _open;
+    try {
+      switch (a.option) {
+        case DestinationOptionKind.reply:
+          final id = a.messageId;
+          if (id == null) return _failAttempt(a);
+          final result = await _bridge.sendReply(
+            id: id,
+            text: a.text,
+            confirmationId: a.confirmationId,
+          );
+          if (!current()) return;
+          switch (result) {
+            case SendReplyResult.handed:
+              _dispatch(const ReplyHanded());
+            case SendReplyResult.noReplyAction:
+            case SendReplyResult.expired:
+              _failAttempt(a, removeOption: DestinationOptionKind.reply);
+            case SendReplyResult.failed:
+            case SendReplyResult.duplicate:
+              _failAttempt(a);
+          }
+        case DestinationOptionKind.messageSender:
+          final id = a.messageId;
+          if (id == null) return _failAttempt(a);
+          await _handOff(
+            a,
+            gen,
+            () => _bridge.launchSmsCompose(
+              recipient: SmsRecipient(SmsRecipientKind.messageId, id),
+              text: a.text,
+              confirmationId: a.confirmationId,
+            ),
+          );
+        case DestinationOptionKind.share:
+          await _handOff(
+            a,
+            gen,
+            () => _bridge.shareText(
+              text: a.text,
+              confirmationId: a.confirmationId,
+            ),
+          );
+        case DestinationOptionKind.contact:
+          await _selectContactOption(a, gen);
+      }
+    } catch (e) {
+      debugPrint('send attempt failed: ${e.runtimeType}');
+      if (current()) _failAttempt(a);
+    }
+  }
+
+  /// Plays handoffLaunched(), starts the Intent once the cue has ended
+  /// (requirement 11.8), then waits for the app to come back.
+  Future<void> _handOff(
+    StartSendAttempt a,
+    int gen,
+    Future<HandOffResult> Function() launch,
+  ) async {
+    bool current() => gen == _sendGen && _open;
+    final cue = MessageHapticSignatures.handoffLaunched();
+    _playWaveform(cue);
+    final cueDone = Completer<void>();
+    final timer = ref.read(keyboardTimerFactoryProvider)(
+      Duration(milliseconds: _totalMs(cue)),
+      cueDone.complete,
+    );
+    try {
+      await cueDone.future;
+    } finally {
+      timer.cancel();
+    }
+    if (!current()) return;
+
+    _handOffInFlight = true;
+    final result = await launch();
+    if (!current()) return;
+    _handOffInFlight = false;
+    if (result == HandOffResult.launched) {
+      if (_pausedDuringHandOff && _resumedDuringHandOff) {
+        _clearHandOffFlags();
+        _dispatch(const HandOffReturned());
+      } else {
+        _awaitingResume = true;
+      }
+      return;
+    }
+    _failAttempt(a);
+  }
+
+  /// actionFailed() with the message and buffer kept (requirements 10.5, 10.13,
+  /// 11.15). With [removeOption] the option leaves the list for the session
+  /// and the label of the new first option plays after the cue (10.6).
+  void _failAttempt(StartSendAttempt a, {DestinationOptionKind? removeOption}) {
+    _clearHandOffFlags();
+    _dispatch(SendAttemptFinished(removeOption: removeOption));
+    _run(const StopHaptics());
+    _playCue(KeyboardCue.actionFailed);
+    final announcer = ref.read(keyboardAnnouncementProvider.notifier);
+    if (removeOption == null) {
+      announcer.announce('Message not sent');
+      return;
+    }
+    final first = state.currentOption;
+    if (first != null) {
+      _scheduleMorse(
+        first.label,
+        Duration(
+          milliseconds:
+              _totalMs(MessageHapticSignatures.actionFailed()),
+        ),
+      );
     }
   }
 
@@ -327,6 +773,14 @@ class KeyboardNotifier extends Notifier<KeyboardState> {
           KeyboardHapticSignatures.offlineFallback(),
         KeyboardCue.emptyBuffer => KeyboardHapticSignatures.emptyBuffer(),
         KeyboardCue.busyBuzz => MorseHapticSignatures.busyBuzz(),
+        KeyboardCue.destinationOpened =>
+          MessageHapticSignatures.destinationOpened(),
+        KeyboardCue.actionFailed => MessageHapticSignatures.actionFailed(),
+        KeyboardCue.replySent => MessageHapticSignatures.replySent(),
+        KeyboardCue.handoffLaunched =>
+          MessageHapticSignatures.handoffLaunched(),
+        KeyboardCue.handoffReturned =>
+          MessageHapticSignatures.handoffReturned(),
       };
 
   void _playCue(KeyboardCue cue) => _playWaveform(_waveformFor(cue));
@@ -396,13 +850,19 @@ class KeyboardNotifier extends Notifier<KeyboardState> {
 
   void _playPageNumber() {
     _pageNumberTimer = null;
-    if (!_open || state.mode != KeyboardMode.compose || state.showScreenOpen) {
-      return;
-    }
-    final page = state.page;
+    if (!_open || state.showScreenOpen) return;
+    final inContacts = state.mode == KeyboardMode.contactPage;
+    if (!inContacts && state.mode != KeyboardMode.compose) return;
+    final page = inContacts ? state.contactPage : state.page;
+    final pages = inContacts ? state.contactPageCount : 11;
     final cue = KeyboardHapticSignatures.pageNumberReady();
     _playWaveform(cue);
-    ref.read(keyboardAnnouncementProvider.notifier).announce('Page $page of 11');
+    // Contact_Page_Mode announced the page when it changed (12.23).
+    if (!inContacts) {
+      ref
+          .read(keyboardAnnouncementProvider.notifier)
+          .announce('Page $page of $pages');
+    }
     _scheduleMorse('$page', Duration(milliseconds: _totalMs(cue)));
   }
 

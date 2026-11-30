@@ -33,9 +33,10 @@ class MobileReaderLayout extends StatelessWidget {
               const PlaceholderPanel(
                   label: 'Camera and ROI overlay', minHeight: 240),
           const SizedBox(height: AppSpacing.md),
-          oscilloscope ??
-              const PlaceholderPanel(label: 'Live Morse Oscilloscope'),
-          const SizedBox(height: AppSpacing.md),
+          if (oscilloscope != null) ...[
+            oscilloscope!,
+            const SizedBox(height: AppSpacing.md),
+          ],
           const AiDistillationCard(),
           const SizedBox(height: AppSpacing.md),
           quickControls ?? const PlaceholderPanel(label: 'Quick Controls'),

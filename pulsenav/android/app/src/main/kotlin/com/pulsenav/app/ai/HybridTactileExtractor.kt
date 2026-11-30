@@ -126,7 +126,29 @@ class HybridTactileExtractor(
      * `ONLY_ON_DEVICE` when cloud fallback is disabled. Returns [FormatResult.NoResult] on any failure.
      * Emits exactly one route event and one log line with `purpose=formatMessage`; neither carries message text.
      */
-    suspend fun formatMessage(rawText: String, cloudModel: String, mode: InferenceModeName): FormatResult {
+    suspend fun formatMessage(rawText: String, cloudModel: String, mode: InferenceModeName): FormatResult =
+        runTextRequest(RequestPurpose.FormatMessage, PURPOSE_FORMAT_MESSAGE, "formatMessage", cloudModel, mode) {
+            KeyboardPrompt.build(rawText)
+        }
+
+    /**
+     * Text-only summary request over the stored message body. Same route handling as [formatMessage]; returns the
+     * raw model text (sanitizing happens in Dart) or [FormatResult.NoResult]. Emits exactly one route event and one
+     * log line with `purpose=summarizeMessage`; neither carries the body, sender or number.
+     */
+    suspend fun summarizeMessage(rawBody: String, cloudModel: String, mode: InferenceModeName): FormatResult =
+        runTextRequest(RequestPurpose.SummarizeMessage, PURPOSE_SUMMARIZE_MESSAGE, "summarizeMessage", cloudModel, mode) {
+            SummaryPrompt.build(rawBody)
+        }
+
+    private suspend fun runTextRequest(
+        purpose: RequestPurpose,
+        purposeName: String,
+        debugName: String,
+        cloudModel: String,
+        mode: InferenceModeName,
+        buildPrompt: () -> String,
+    ): FormatResult {
         val start = clock()
         fun elapsed() = (clock() - start).coerceAtLeast(0L)
         val online = try { connectivity.isOnline() } catch (_: Exception) { false }
@@ -145,9 +167,8 @@ class HybridTactileExtractor(
             } else if (pre is Preflight.Skip) {
                 reason = pre.reason
             } else {
-                val prompt = KeyboardPrompt.build(rawText)
+                val prompt = buildPrompt()
                 val limit = if (effective == InferenceModeName.ONLY_ON_DEVICE) ON_DEVICE_LIMIT_MS else CLOUD_LIMIT_MS
-                val purpose = RequestPurpose.FormatMessage
                 val cloudAllowed = effective != InferenceModeName.ONLY_ON_DEVICE
                 var a = attempt(cloudModel, effective, purpose, prompt, null, limit)
                 var text = ((a as? Attempt.Ok)?.response?.json)?.trim()?.takeIf { it.isNotEmpty() }
@@ -181,7 +202,7 @@ class HybridTactileExtractor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.d(RouteLogFormatter.TAG, "formatMessage failed: ${e.javaClass.simpleName}")
+            Log.d(RouteLogFormatter.TAG, "$debugName failed: ${e.javaClass.simpleName}")
             out = FormatResult.NoResult
             route = Route.DeterministicFallback
             reason = EscalationReason.OnDeviceError
@@ -196,7 +217,7 @@ class HybridTactileExtractor(
             latencyMs = elapsed(),
             appCheckProvider = appCheck.providerName,
             aiBackend = aiBackend,
-            purpose = PURPOSE_FORMAT_MESSAGE,
+            purpose = purposeName,
         )
         try {
             reporter.report(event)
@@ -459,6 +480,7 @@ class HybridTactileExtractor(
         const val DEEP_VERIFY_LIMIT_MS = 15000L
         const val ON_DEVICE_LIMIT_MS = 1500L
         const val PURPOSE_FORMAT_MESSAGE = "formatMessage"
+        const val PURPOSE_SUMMARIZE_MESSAGE = "summarizeMessage"
         private const val PHASE_FIRST = "firstCall"
         private const val PHASE_RESEND = "resend"
         private const val TOKEN_LIMIT_MS = 2000L

@@ -6,6 +6,8 @@ PulseNav is a text reader for people who are deafblind, including people who als
 
 The user can also answer. The tactile keyboard has four large touch quadrants, one character each. The volume keys change the page, and every character can be felt in Morse before it is typed. Firebase AI Logic then adds the spaces and punctuation, and the phone shows the message in large print to a hearing or sighted person.
 
+The Message Reader reads incoming WhatsApp, SMS, Telegram and Signal messages by touch. Each message arrives as a short vibration cue and a summary of up to five words in Morse. The user can reply from the same tactile keyboard, straight into the messaging app.
+
 ## Main features
 
 - **Smart Glance (Volume Up).** A fast check for clear printed text, such as packaging and signs. It reads the whole camera frame. A finger is optional. If a finger is in view, it reads the label-sized area above the fingertip instead. It sums up the text in one to three short words and delivers them as Morse. If the result is unclear, it plays two long pulses instead of Morse. This is a hint to try Deep Verify.
@@ -17,6 +19,19 @@ The user can also answer. The tactile keyboard has four large touch quadrants, o
   - A long press sends the spaceless text to Firebase AI Logic, which restores spaces and punctuation. For example, `HELLOHOWAREYOU` becomes `HELLO, HOW ARE YOU?`. Offline, or when the AI gives no usable answer, the raw text is kept.
   - The user feels the result in Morse and confirms with a double tap, or swipes left to edit. The Show screen then displays the message as large as it fits and copies it to the clipboard.
   - Each step has its own vibration cue, separate from Morse, for example a page change, a typed character or a sent message.
+- **Message Reader.** Opened from the **Messages** card on the Calibration screen.
+  - It reads notifications from an allow-list of messaging apps: Google Messages, Samsung and Xiaomi Messages, WhatsApp, WhatsApp Business, Telegram and Signal. It needs Notification access and asks for no SMS or call-log permission.
+  - Messages are kept in the phone's memory only, at most 20, and never stored or sent to a server.
+  - A new message plays the message-ready cue. The reader then picks the newest unread message and plays its summary of up to five words in Morse.
+  - Volume Down moves to the next older message and Volume Up to the next newer one. A single tap replays or stops the summary.
+  - Summaries are optional. On the setup screen the user chooses **Use AI summaries** or **Keep messages on this phone**. With AI off, or offline with no on-device model, the first words of the message are used.
+  - A double tap or the large **Reply** half at the bottom of the screen opens the tactile keyboard for that message. **Clear messages** fills the other half.
+- **Reply, SMS, Share or Contact.** After formatting, a long press in Review opens the destination options. Volume keys step through them and a double tap selects one.
+  - **Reply** sends the text through the messaging app's own reply action, with no app switch.
+  - **Message sender** opens the SMS app with the number and text filled in. **Share** opens the share sheet.
+  - **Choose contact** shows the user's contacts four to a page on the same quadrants, starred and recent senders first. It needs the Contacts permission, and the system contact picker is the fallback.
+  - Each outcome has its own cue: reply sent, hand-off started, back from the other app, or failed.
+- **Privacy pages and website.** A public [privacy policy](https://pulse-nav.web.app/privacy) and [terms](https://pulse-nav.web.app/terms) on Firebase Hosting, with a bundled offline copy shown in an in-app viewer from the Calibration screen and the Message Reader setup screen. The project website is at https://pulse-nav.web.app.
 - **Slow Morse defaults.** New users get a 250 ms unit and a 6.0 inter-letter gap. Existing users keep their stored settings.
 - **Learning drills and cheat sheet.** Practice decks and drills that track which letters the user confuses.
 - **Caregiver decks.** A caregiver can write practice decks for the user.
@@ -26,6 +41,8 @@ The user can also answer. The tactile keyboard has four large touch quadrants, o
 Smart Glance goes through the Firebase AI Logic hybrid model with `PREFER_ON_DEVICE`. Deep Verify uses `gemini-4-hydrogen` with `PREFER_IN_CLOUD` and the full camera frame. The Firebase SDK decides where each request runs.
 
 The tactile keyboard reuses the same hybrid model and routing code for a text-only `FormatMessage` request. It uses the Inference_Mode and `cloud_fallback_model` from Remote Config, temperature 0.1, and a 12 s deadline after which the raw text is used. The prompt is in [`KeyboardPrompt.kt`](pulsenav/android/app/src/main/kotlin/com/pulsenav/app/ai/KeyboardPrompt.kt).
+
+Message summaries use the same hybrid model with a text-only `SummarizeMessage` request. Only the first 500 characters of the message body are sent, never the sender's name or number, and only when the user chose **Use AI summaries**. Otherwise the request runs `ONLY_ON_DEVICE`. The prompt treats the message as untrusted data and is in [`SummaryPrompt.kt`](pulsenav/android/app/src/main/kotlin/com/pulsenav/app/ai/SummaryPrompt.kt). Contacts are never sent to any model.
 
 The code is in three Kotlin files:
 
@@ -39,6 +56,7 @@ Other Firebase products in use:
 - **Remote Config.** 9 keys, defined in [`remoteconfig.template.json`](remoteconfig.template.json).
 - **Firestore.** Scan sessions, preferences, learning progress and decks, offline-first. Rules are in [`firestore.rules`](firestore.rules).
 - **Authentication.** Anonymous Auth, with email and Google account linking.
+- **Hosting.** The project website and the privacy and terms pages.
 
 ### Expected routing
 
@@ -56,6 +74,7 @@ I verified the fallback path on a Redmi Note 14 with Android 16. That phone has 
 | [`firebase.json`](firebase.json), [`.firebaserc`](.firebaserc) | Firebase project configuration. |
 | [`firestore.rules`](firestore.rules), [`firestore.indexes.json`](firestore.indexes.json) | Firestore security rules and indexes. |
 | [`remoteconfig.template.json`](remoteconfig.template.json) | The Remote Config template. |
+| [`docs/play-data-disclosure.md`](docs/play-data-disclosure.md) | The Google Play Data safety answers and the privacy disclosures of the Message Reader. |
 | [`LICENSE`](LICENSE) | Apache License 2.0. |
 
 ## Quick start
@@ -69,6 +88,7 @@ Download: <APK URL to be added>
 1. Pick the file for your phone. Use `app-arm64-v8a-release.apk` on most phones. Use `app-armeabi-v7a-release.apk` on older 32-bit phones.
 2. Uninstall any earlier PulseNav build signed with a different key.
 3. Allow installs from your browser or file manager, then open the APK.
+4. For the Message Reader, turn on Notification access for PulseNav. On Android 13 and later a sideloaded app first needs App info, then the menu, then **Allow restricted settings**.
 
 The phone must pass Play Integrity at the device integrity level (`MEETS_DEVICE_INTEGRITY`). App Check enforcement rejects AI requests from rooted or modified devices.
 
@@ -76,7 +96,7 @@ The phone must pass Play Integrity at the device integrity level (`MEETS_DEVICE_
 
 Kiro was the coding agent for this project.
 
-- **Two specs.** [`.kiro/specs/pulsenav-tactile-reader`](.kiro/specs/pulsenav-tactile-reader) holds the reader's requirements, the design with 44 correctness properties, and the task list. [`.kiro/specs/tactile-keyboard`](.kiro/specs/tactile-keyboard) holds the keyboard's requirements, a design with 13 correctness properties, and 48 tasks. Spec sub-agents executed the tasks, several at a time where the task graph allowed it.
+- **Three specs.** [`.kiro/specs/pulsenav-tactile-reader`](.kiro/specs/pulsenav-tactile-reader) holds the reader's requirements, the design with 44 correctness properties, and the task list. [`.kiro/specs/tactile-keyboard`](.kiro/specs/tactile-keyboard) holds the keyboard's requirements, a design with 13 correctness properties, and 48 tasks. [`.kiro/specs/incoming-message-reader`](.kiro/specs/incoming-message-reader) holds the Message Reader, reply, contacts, website and privacy pages, with a design of 23 correctness properties. Spec sub-agents executed the tasks, several at a time where the task graph allowed it.
 - **Property-based tests.** kiri_check on the Dart side and Kotest on the Kotlin side.
 - **Custom skills.** [`.kiro/skills`](.kiro/skills) has a Flutter to Kotlin bridge skill adapted from a draft, plus Flutter, Dart and Firebase agent skills.
 - **Firebase MCP server.** Configured in [`.kiro/settings/mcp.json`](.kiro/settings/mcp.json).

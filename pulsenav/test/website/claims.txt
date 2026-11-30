@@ -1,0 +1,23 @@
+PulseNav is an Android app for Deafblind users who may not speak
+PulseNav uses no audio and no voice input
+PulseNav gives information through touch, with vibration patterns and Morse code
+The Live Reader finds the word under your fingertip in the camera view and delivers it as Morse code through vibration
+Smart Glance reads the area around your fingertip
+Deep Verify reads the full camera frame for dense documents such as prescriptions and receipts
+The Tactile Keyboard lets you write a message by touch, without sound
+The Message Reader reads incoming notifications from messaging apps that you allow
+Each message is summarized in at most 5 words and delivered through vibration
+You can reply to a message, or hand it off to your own messaging app, and you press send there
+The Contact page lets you pick who a message goes to, four contacts per page
+PulseNav first tries to analyze text on your phone
+When the phone cannot do it and you have allowed it, PulseNav uses Google Gemini through Firebase AI Logic in the cloud
+The result is short, and PulseNav delivers it as haptic patterns and International Morse Code
+PulseNav sends message text to the cloud only when you turn on AI summaries and the phone cannot summarize it on the device
+PulseNav stores no message
+Your contacts are processed on the phone only
+The full documents are linked below
+The download is an external link and is not hosted on this site
+Google Play Protect can show a warning when you install PulseNav from outside Google Play
+PulseNav uses notification access, which Play Protect treats as higher risk
+On Android 13 and later, the Notification access switch can be greyed out after a sideloaded install
+Open App info for PulseNav, tap the menu, and choose Allow restricted settings

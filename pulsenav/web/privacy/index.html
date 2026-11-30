@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy</title>
+  <style>
+    :root { --bg: #F8F9FC; --text: #1D2226; --muted: #4A4E54; --link: #0B4FA8; }
+    body { background: var(--bg); color: var(--text); max-width: 42rem; margin: 0 auto; padding: 1.5rem; font-family: sans-serif; line-height: 1.6; overflow-wrap: break-word; }
+    p.muted, .muted { color: var(--muted); }
+    a { color: var(--link); }
+    h1, h2 { line-height: 1.25; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0B0E14; --text: #F3F4F6; --muted: #B4BAC4; --link: #8CC2FF; }
+    }
+    @media (prefers-contrast: more) {
+      :root { --bg: #000000; --text: #FFFFFF; --muted: #FFFFFF; --link: #FFD600; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Privacy Policy</h1>
+    <p class="muted">Last updated: 2026-11-29</p>
+
+    <h2>PulseNav</h2>
+    <p>This policy describes how the PulseNav app handles your data. PulseNav is an Android app that gives tactile Morse code output and a tactile keyboard to people who are Deafblind, and reads incoming messages by touch.</p>
+    <p>Contact: mutugicollins54@gmail.com</p>
+
+    <h2>Notification access (Message Reader)</h2>
+    <p>PulseNav Message Reader. To read your incoming messages by touch, PulseNav asks for Notification access. With it, PulseNav can see the sender and text of notifications from the messaging apps you choose below. PulseNav keeps this text in the phone's memory only. It does not save it and has no server that receives it. If you turn on AI summaries, the message text, without the sender's name or number, is sent to Google Gemini through Firebase AI Logic to make a summary of up to 5 words, unless your phone can do this on the device. When you reply, PulseNav gives your reply text to the messaging app you reply in. PulseNav does not read other notifications. You can turn off Notification access at any time in Android settings. If you turn on AI recipient assist, your typed text and the names of up to 5 recent senders are sent to Google Gemini through Firebase AI Logic to pick who you mean.</p>
+
+    <h2>Contacts</h2>
+    <p>PulseNav Contacts. To let you choose who to message by touch, PulseNav asks to read your contacts. It reads names and phone numbers on this phone only, to show them on the tactile contact page. Contacts are never sent to Google Gemini, to any server, or saved by PulseNav. You can turn this off at any time in Android settings.</p>
+
+    <h2>Summary in plain language</h2>
+    <ul>
+      <li>Messages are collected only when you have turned on AI summaries and your phone could not make the summary on the device. Then the first 500 characters of one message, without the sender's name or number, go to Google Gemini through Firebase AI Logic.</li>
+      <li>That text is processed once to make the summary and is not stored. It is not shared with anyone else. Google acts as a service provider that processes it on behalf of PulseNav.</li>
+      <li>AI summaries are optional. You can choose "Keep messages on this phone".</li>
+      <li>Your contacts are processed on the device only. PulseNav does not send them anywhere.</li>
+      <li>Sender names and contact names are not collected in the current version.</li>
+      <li>The text of a reply is passed on your phone to the app you chose, at your request. PulseNav does not collect it.</li>
+      <li>PulseNav stores no message.</li>
+      <li>To revoke Notification access, open Android Settings and find Notification access (the exact path depends on your phone), then turn PulseNav off. To revoke the contacts permission, open Android Settings, then Apps, then PulseNav, then Permissions, then Contacts, and choose Don't allow.</li>
+    </ul>
+
+    <h2>Data of the rest of the app</h2>
+    <p>PulseNav also uses these services for its other features.</p>
+    <ul>
+      <li>Firebase Anonymous Authentication, with optional linking to an email address or a Google account. Purpose: to give you an account identifier so your settings can be saved. Retention: until you ask for deletion.</li>
+      <li>Preferences, learning progress and decks, stored in Cloud Firestore. Purpose: to restore your settings, progress and decks on your account. Retention: until you ask for deletion.</li>
+      <li>Firebase Remote Config. Purpose: to deliver app settings. It stores no personal content of yours.</li>
+      <li>Firebase App Check. Purpose: to confirm that requests come from the genuine app. Retention: handled by Firebase as a service provider.</li>
+    </ul>
+
+    <h2>How to delete your data</h2>
+    <p>Send an email to mutugicollins54@gmail.com and ask for your data to be deleted. This is the only deletion method. Messages and contacts are not stored by PulseNav, so there is nothing of them to delete.</p>
+
+    <h2>Google Play Data safety answers</h2>
+    <!-- data-safety-answers:start -->
+    <ul>
+      <li>Messages, under "SMS or MMS" and "Other in-app messages": Collected = yes, only when AI summaries are on and the summary is not produced on the device (the first 500 characters of the message body go to Google Gemini through Firebase AI Logic). Processed ephemerally = yes. Shared = no (Google acts as a service provider that processes the data on behalf of PulseNav). Required or optional = optional. Purpose = App functionality. Encrypted in transit = yes (HTTPS). Deletion = not stored, so nothing to delete.</li>
+      <li>Contacts: Collected = no. Shared = no. Names and numbers are processed on the device only and never transmitted.</li>
+      <li>Personal info, Name: sender names and contact names are never transmitted in the current version.</li>
+      <li>Reply text: passed on the device to the app you chose, at your request. It is not collected by PulseNav (user-initiated transfer).</li>
+      <li>App activity and Device or other IDs: unchanged from the existing app and not affected by the Message Reader.</li>
+    </ul>
+    <!-- data-safety-answers:end -->
+  </main>
+</body>
+</html>

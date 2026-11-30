@@ -7,6 +7,8 @@ import '../core/app_constants.dart';
 import '../core/app_exceptions.dart';
 import '../core/keyboard_character_list.dart';
 import '../datamodels/app_remote_config.dart';
+import '../datamodels/incoming_message.dart';
+import '../datamodels/message_bridge_models.dart';
 import '../datamodels/preview_geometry.dart';
 import '../datamodels/route_event.dart';
 import '../datamodels/telemetry_frame.dart';
@@ -225,6 +227,234 @@ class NativeBridgeService {
     return null;
   }
 
+  // ---- Incoming message reader (requirement 14) ----
+  //
+  // Every method throws [InvalidArgumentsException] for bad arguments (checked
+  // here first, and again by Kotlin) and [NativeBridgeUnavailableException]
+  // when the bridge is missing or fails. A malformed result parses to null,
+  // false or an empty list and never throws.
+
+  static final RegExp _packageNameRule = RegExp(r'^[A-Za-z0-9_.]{1,255}$');
+
+  static void _checkId(String id) {
+    if (id.isEmpty || id.length > kMessageIdMaxLength) {
+      throw const InvalidArgumentsException('id must be 1 to 64 characters');
+    }
+  }
+
+  /// `{granted, connected}` of Notification access, or null for a malformed
+  /// reply.
+  Future<NotificationAccessState?> getNotificationAccessState() async {
+    final raw = await _invoke<Map<Object?, Object?>>(
+        kCmdGetNotificationAccessState);
+    return NotificationAccessState.tryParse(raw);
+  }
+
+  /// True when a settings activity started.
+  Future<bool> openNotificationAccessSettings() async =>
+      await _invoke<bool>(kCmdOpenNotificationAccessSettings) ?? false;
+
+  /// True when a settings activity started.
+  Future<bool> openAppInfoSettings() async =>
+      await _invoke<bool>(kCmdOpenAppInfoSettings) ?? false;
+
+  /// True when the rebind request was issued.
+  Future<bool> rebindListener() async =>
+      await _invoke<bool>(kCmdRebindListener) ?? false;
+
+  /// The Messaging_Allow_List (0 to 30 entries). Malformed entries are dropped.
+  Future<List<AllowedApp>> getAllowedApps() async {
+    final raw = await _invoke<List<Object?>>(kCmdGetAllowedApps);
+    if (raw == null) return const [];
+    return [
+      for (final item in raw.take(kMaxAllowedAppEntries))
+        ?AllowedApp.tryParse(item),
+    ];
+  }
+
+  /// Replaces the on/off states. Entries need a valid package name (1 to 255
+  /// letters, digits, dots and underscores, with a dot), no duplicates
+  /// (ignoring letter case) and at most 30 items.
+  Future<bool> setAllowedApps(List<AllowedApp> entries) async {
+    if (entries.length > kMaxAllowedAppEntries) {
+      throw const InvalidArgumentsException('too many entries');
+    }
+    final seen = <String>{};
+    for (final e in entries) {
+      if (!_packageNameRule.hasMatch(e.package) || !e.package.contains('.')) {
+        throw const InvalidArgumentsException('invalid package name');
+      }
+      if (!seen.add(e.package.toLowerCase())) {
+        throw const InvalidArgumentsException('duplicate package name');
+      }
+    }
+    final ok = await _invoke<bool>(kCmdSetAllowedApps, {
+      'entries': [
+        for (final e in entries) {'package': e.package, 'enabled': e.enabled},
+      ],
+    });
+    return ok ?? false;
+  }
+
+  /// The stored messages, newest first, without bodies. Malformed entries are
+  /// dropped.
+  Future<List<IncomingMessage>> listMessages() async {
+    final raw = await _invoke<List<Object?>>(kCmdListMessages);
+    if (raw == null) return const [];
+    return [
+      for (final item in raw.take(kMaxStoredMessages))
+        ?IncomingMessage.tryParse(item),
+    ];
+  }
+
+  /// The message body, or null for an unknown id or a malformed reply.
+  Future<String?> getMessageText(String id) async {
+    _checkId(id);
+    final raw = await _invoke<Object?>(kCmdGetMessageText, {'id': id});
+    return raw is String && raw.length <= kMessageTextMaxLength ? raw : null;
+  }
+
+  /// True when the id is known.
+  Future<bool> markRead(String id) async {
+    _checkId(id);
+    return await _invoke<bool>(kCmdMarkRead, {'id': id}) ?? false;
+  }
+
+  Future<bool> clearMessages() async =>
+      await _invoke<bool>(kCmdClearMessages) ?? false;
+
+  /// Summarizes one stored message. Returns null for a malformed reply. An
+  /// unknown id yields a [MessageSummary] with a null `summary`. Kotlin
+  /// replies within 12000 ms.
+  Future<MessageSummary?> summarizeMessage({
+    required String id,
+    required String cloudModel,
+    required String inferenceMode,
+  }) async {
+    _checkId(id);
+    if (cloudModel.isEmpty || cloudModel.length > 64) {
+      throw const InvalidArgumentsException('cloudModel must be 1 to 64 characters');
+    }
+    if (!AppRemoteConfig.allowedAiInferenceModes.contains(inferenceMode)) {
+      throw const InvalidArgumentsException('unsupported inferenceMode');
+    }
+    final raw = await _invoke<Map<Object?, Object?>>(kCmdSummarizeMessage, {
+      'id': id,
+      'cloudModel': cloudModel,
+      'inferenceMode': inferenceMode,
+    });
+    return MessageSummary.tryParse(raw);
+  }
+
+  static const int _maxConfirmationId = 2147483647;
+  static const int _maxSendTextLength = 120;
+
+  static void _checkSendText(String text) {
+    if (text.isEmpty || text.length > _maxSendTextLength) {
+      throw const InvalidArgumentsException('text must be 1 to 120 characters');
+    }
+    if (!text.split('').every(KeyboardCharacterList.characters.contains)) {
+      throw const InvalidArgumentsException('text has unsupported characters');
+    }
+  }
+
+  static void _checkConfirmationId(int confirmationId) {
+    if (confirmationId < 0 || confirmationId > _maxConfirmationId) {
+      throw const InvalidArgumentsException('confirmationId out of range');
+    }
+  }
+
+  /// Fires the Reply_Action of message [id] with [text]. At most once per
+  /// [confirmationId]. A malformed reply maps to [SendReplyResult.failed].
+  Future<SendReplyResult> sendReply({
+    required String id,
+    required String text,
+    required int confirmationId,
+  }) async {
+    _checkId(id);
+    _checkSendText(text);
+    _checkConfirmationId(confirmationId);
+    final raw = await _invoke<Map<Object?, Object?>>(kCmdSendReply, {
+      'id': id,
+      'text': text,
+      'confirmationId': confirmationId,
+    });
+    return SendReplyResult.parse(raw);
+  }
+
+  /// Opens the SMS compose screen of the messaging app for [recipient]. A
+  /// malformed reply maps to [HandOffResult.failed].
+  Future<HandOffResult> launchSmsCompose({
+    required SmsRecipient recipient,
+    required String text,
+    required int confirmationId,
+  }) async {
+    if (recipient.value.isEmpty || recipient.value.length > kMessageIdMaxLength) {
+      throw const InvalidArgumentsException(
+          'recipient value must be 1 to 64 characters');
+    }
+    _checkSendText(text);
+    _checkConfirmationId(confirmationId);
+    final raw = await _invoke<Map<Object?, Object?>>(kCmdLaunchSmsCompose, {
+      'recipient': {'kind': recipient.kind.wire, 'value': recipient.value},
+      'text': text,
+      'confirmationId': confirmationId,
+    });
+    return HandOffResult.parse(raw);
+  }
+
+  /// Opens the system share chooser with [text]. A malformed reply maps to
+  /// [HandOffResult.failed].
+  Future<HandOffResult> shareText({
+    required String text,
+    required int confirmationId,
+  }) async {
+    _checkSendText(text);
+    _checkConfirmationId(confirmationId);
+    final raw = await _invoke<Map<Object?, Object?>>(kCmdShareText, {
+      'text': text,
+      'confirmationId': confirmationId,
+    });
+    return HandOffResult.parse(raw);
+  }
+
+  /// READ_CONTACTS state, or null for a malformed reply.
+  Future<ContactPermissionState?> getContactPermissionState() async {
+    final raw =
+        await _invoke<Map<Object?, Object?>>(kCmdGetContactPermissionState);
+    return ContactPermissionState.tryParse(raw);
+  }
+
+  /// Asks for READ_CONTACTS. Waits for the user. A malformed reply maps to
+  /// [ContactPermissionResult.denied].
+  Future<ContactPermissionResult> requestContactPermission() async {
+    final raw =
+        await _invoke<Map<Object?, Object?>>(kCmdRequestContactPermission);
+    return ContactPermissionResult.parse(raw);
+  }
+
+  /// One page (up to 4 entries) of the contact list. [page] starts at 1.
+  /// A malformed reply maps to a failed [ContactPage].
+  Future<ContactPage> listContactPage(int page) async {
+    if (page < 1) {
+      throw const InvalidArgumentsException('page must be at least 1');
+    }
+    final raw = await _invoke<Map<Object?, Object?>>(
+        kCmdListContactPage, {'page': page});
+    return ContactPage.parse(raw);
+  }
+
+  /// Opens the system contact picker. Waits for the user. A malformed reply
+  /// maps to [PickContactResult.failed].
+  Future<PickContactResult> pickContact() async {
+    final raw = await _invoke<Map<Object?, Object?>>(kCmdPickContact);
+    return PickContactResult.parse(raw);
+  }
+
+  /// Drops the Kotlin-side contact list. True when it was cleared.
+  Future<bool> clearContactList() async =>
+      await _invoke<bool>(kCmdClearContactList) ?? false;
+
   /// Excludes the given screen-space rectangles (physical pixels) from the
   /// system back gesture. Fails soft: a missing native bridge is ignored.
   /// Throws [InvalidArgumentsException] for bad rectangles.
@@ -261,6 +491,22 @@ class NativeBridgeService {
 
   Stream<VolumeKeyEvent> get volumeKeyEvents =>
       _typed('volumeKey', VolumeKeyEvent.tryParse);
+
+  /// Valid `messagePosted`, `messageRemoved` and `listenerState` events.
+  /// Other types and malformed events are dropped.
+  Stream<MessageEvent> get messageEvents => _rawEvents
+      .where((raw) =>
+          raw is Map &&
+          (raw['type'] == kEventMessagePosted ||
+              raw['type'] == kEventMessageRemoved ||
+              raw['type'] == kEventListenerState))
+      .map<MessageEvent?>((raw) {
+        final parsed = MessageEvent.tryParse(raw);
+        if (parsed == null) _logDrop('malformed message event');
+        return parsed;
+      })
+      .where((e) => e != null)
+      .cast<MessageEvent>();
 
   /// Valid `"preview"` events (upright size and texture rotation).
   Stream<PreviewGeometry> get previewEvents =>

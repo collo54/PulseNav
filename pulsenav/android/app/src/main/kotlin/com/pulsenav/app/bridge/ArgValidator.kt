@@ -166,6 +166,121 @@ object ArgValidator {
         return Result.Ok(mapOf("rects" to rects.toList()))
     }
 
+    // ---- Incoming message reader commands (requirement 14) ----
+
+    const val MAX_ID_CHARS = 64
+    const val MAX_REPLY_TEXT_CHARS = 120
+    const val MAX_ALLOWED_APP_ENTRIES = 30
+    const val MAX_PACKAGE_NAME_CHARS = 255
+    const val MIN_CONTACT_PAGE = 1
+
+    private val RECIPIENT_KINDS = setOf(
+        BridgeContract.RECIPIENT_KIND_MESSAGE_ID,
+        BridgeContract.RECIPIENT_KIND_CONTACT_TOKEN,
+        BridgeContract.RECIPIENT_KIND_CONTACT_ENTRY,
+    )
+
+    /** Letters, digits, dots and underscores with at least one dot (requirement 4 criterion 3). */
+    private val PACKAGE_NAME_REGEX = Regex("^[A-Za-z0-9_.]{1,$MAX_PACKAGE_NAME_CHARS}$")
+
+    /** Returns the string when it is 1..[MAX_ID_CHARS] characters, else null. */
+    private fun idString(v: Any?): String? =
+        (v as? String)?.takeIf { it.length in 1..MAX_ID_CHARS }
+
+    private fun replyText(v: Any?): String? {
+        val s = v as? String ?: return null
+        if (s.isEmpty() || s.length > MAX_REPLY_TEXT_CHARS) return null
+        return if (s.all { it in KeyboardCharacterSet.CHARS }) s else null
+    }
+
+    private fun confirmationId(v: Any?): Int? = asInt(v)?.takeIf { it >= 0 }
+
+    fun getMessageText(raw: Map<*, *>?): Result {
+        if (raw == null) return invalid("arguments missing")
+        val id = idString(raw["id"]) ?: return invalid("id must be a String of 1 to $MAX_ID_CHARS characters")
+        return Result.Ok(mapOf("id" to id))
+    }
+
+    fun markRead(raw: Map<*, *>?): Result {
+        if (raw == null) return invalid("arguments missing")
+        val id = idString(raw["id"]) ?: return invalid("id must be a String of 1 to $MAX_ID_CHARS characters")
+        return Result.Ok(mapOf("id" to id))
+    }
+
+    fun summarizeMessage(raw: Map<*, *>?): Result {
+        if (raw == null) return invalid("arguments missing")
+        val id = idString(raw["id"]) ?: return invalid("id must be a String of 1 to $MAX_ID_CHARS characters")
+        val cloudModel = (raw["cloudModel"] as? String)?.takeIf { it.length in 1..64 }
+            ?: return invalid("cloudModel must be a String of 1 to 64 characters")
+        val mode = raw["inferenceMode"] as? String ?: return invalid("inferenceMode must be a String")
+        if (mode !in INFERENCE_MODES) return invalid("inferenceMode must be one of $INFERENCE_MODES")
+        return Result.Ok(mapOf("id" to id, "cloudModel" to cloudModel, "inferenceMode" to mode))
+    }
+
+    fun sendReply(raw: Map<*, *>?): Result {
+        if (raw == null) return invalid("arguments missing")
+        val id = idString(raw["id"]) ?: return invalid("id must be a String of 1 to $MAX_ID_CHARS characters")
+        val text = replyText(raw["text"])
+            ?: return invalid("text must be 1 to $MAX_REPLY_TEXT_CHARS supported characters")
+        val confirmation = confirmationId(raw["confirmationId"])
+            ?: return invalid("confirmationId must be an int from 0 to ${Int.MAX_VALUE}")
+        return Result.Ok(mapOf("id" to id, "text" to text, "confirmationId" to confirmation))
+    }
+
+    fun launchSmsCompose(raw: Map<*, *>?): Result {
+        if (raw == null) return invalid("arguments missing")
+        val recipient = raw["recipient"] as? Map<*, *> ?: return invalid("recipient must be a Map")
+        val kind = recipient["kind"] as? String ?: return invalid("recipient.kind must be a String")
+        if (kind !in RECIPIENT_KINDS) return invalid("recipient.kind must be one of $RECIPIENT_KINDS")
+        val value = idString(recipient["value"])
+            ?: return invalid("recipient.value must be a String of 1 to $MAX_ID_CHARS characters")
+        val text = replyText(raw["text"])
+            ?: return invalid("text must be 1 to $MAX_REPLY_TEXT_CHARS supported characters")
+        val confirmation = confirmationId(raw["confirmationId"])
+            ?: return invalid("confirmationId must be an int from 0 to ${Int.MAX_VALUE}")
+        return Result.Ok(
+            mapOf(
+                "recipient" to mapOf("kind" to kind, "value" to value),
+                "text" to text,
+                "confirmationId" to confirmation,
+            )
+        )
+    }
+
+    fun shareText(raw: Map<*, *>?): Result {
+        if (raw == null) return invalid("arguments missing")
+        val text = replyText(raw["text"])
+            ?: return invalid("text must be 1 to $MAX_REPLY_TEXT_CHARS supported characters")
+        val confirmation = confirmationId(raw["confirmationId"])
+            ?: return invalid("confirmationId must be an int from 0 to ${Int.MAX_VALUE}")
+        return Result.Ok(mapOf("text" to text, "confirmationId" to confirmation))
+    }
+
+    fun listContactPage(raw: Map<*, *>?): Result {
+        if (raw == null) return invalid("arguments missing")
+        val page = asInt(raw["page"]) ?: return invalid("page must be an int")
+        if (page < MIN_CONTACT_PAGE) return invalid("page must be $MIN_CONTACT_PAGE or greater")
+        return Result.Ok(mapOf("page" to page))
+    }
+
+    /** Returns Ok with `entries` as List<Map<String, Any>> of `package` (String) and `enabled` (Boolean). */
+    fun setAllowedApps(raw: Map<*, *>?): Result {
+        if (raw == null) return invalid("arguments missing")
+        val list = raw["entries"] as? List<*> ?: return invalid("entries must be a List")
+        if (list.size > MAX_ALLOWED_APP_ENTRIES) {
+            return invalid("entries must hold at most $MAX_ALLOWED_APP_ENTRIES items")
+        }
+        val entries = ArrayList<Map<String, Any>>(list.size)
+        for (item in list) {
+            val m = item as? Map<*, *> ?: return invalid("each entry must be a Map")
+            val pkg = m["package"] as? String ?: return invalid("package must be a String")
+            if (!PACKAGE_NAME_REGEX.matches(pkg) || '.' !in pkg) return invalid("package is not a valid package name")
+            val enabled = m["enabled"] as? Boolean ?: return invalid("enabled must be a bool")
+            entries.add(mapOf("package" to pkg, "enabled" to enabled))
+        }
+        return Result.Ok(mapOf("entries" to entries.toList()))
+    }
+
     fun setKeepScreenOn(raw: Map<*, *>?): Result {
         if (raw == null) return invalid("arguments missing")
         val on = raw["on"] as? Boolean ?: return invalid("on must be a bool")

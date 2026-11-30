@@ -31,6 +31,11 @@ import '../../core/keyboard_mode.dart';
 /// In [KeyboardMode.review] the quadrants are not distinguished: double tap
 /// anywhere calls [onReviewConfirm], a left swipe calls [onReviewDiscard] and
 /// a single tap calls [onReviewReplay]. Other gestures report nothing (10.5).
+/// In [KeyboardMode.contactPage] the quadrants are distinguished as in
+/// Compose: single tap is [onExploreTap], double tap on one quadrant is
+/// [onCommitTap] and a left swipe is [onDeleteSwipe]. The owner maps them to
+/// hear, select and go back, and the reducer ignores a long press and a
+/// two-finger tap there (incoming-message-reader 12.19).
 /// In [KeyboardMode.formatting] the compose callbacks are still called, since
 /// the reducer answers each input with one busy buzz (9.3).
 class TactileKeyboardSurface extends StatefulWidget {
@@ -46,6 +51,7 @@ class TactileKeyboardSurface extends StatefulWidget {
     required this.onReviewConfirm,
     required this.onReviewDiscard,
     required this.onReviewReplay,
+    this.onReviewLongPress,
     this.isPlaybackRunning,
     this.onStopPlayback,
     this.onPressedQuadrantChanged,
@@ -68,6 +74,9 @@ class TactileKeyboardSurface extends StatefulWidget {
   final VoidCallback onReviewConfirm;
   final VoidCallback onReviewDiscard;
   final VoidCallback onReviewReplay;
+
+  /// Called when the 800 ms hold is accepted in Review. Null means ignored.
+  final VoidCallback? onReviewLongPress;
 
   /// When it returns true at the touch-down of a first tap, [onStopPlayback]
   /// runs at once and the explore (or review replay) of that tap is
@@ -123,7 +132,13 @@ class _TactileKeyboardSurfaceState extends State<TactileKeyboardSurface> {
   bool _secondTapCandidate = false;
   bool _suppressThisTap = false;
 
-  bool get _review => widget.mode == KeyboardMode.review;
+  /// Review and Destination share one gesture shape: the Review-shaped
+  /// callbacks are renamed by the screen (incoming-message-reader 9.1, 9.13).
+  bool get _review =>
+      widget.mode == KeyboardMode.review ||
+      widget.mode == KeyboardMode.destination;
+
+  bool get _inReview => widget.mode == KeyboardMode.review;
 
   @override
   void dispose() {
@@ -186,10 +201,13 @@ class _TactileKeyboardSurfaceState extends State<TactileKeyboardSurface> {
         widget.onStopPlayback?.call();
       }
 
-      _longPressTimer = widget.timerFactory(
-        TactileKeyboardSurface.longPressDuration,
-        _onLongPressTimer,
-      );
+      // No hold timer for the second tap of a double tap in Review (9.22).
+      if (!(_inReview && _secondTapCandidate)) {
+        _longPressTimer = widget.timerFactory(
+          TactileKeyboardSurface.longPressDuration,
+          _onLongPressTimer,
+        );
+      }
       return;
     }
 
@@ -219,7 +237,12 @@ class _TactileKeyboardSurfaceState extends State<TactileKeyboardSurface> {
     if (_tracks.values.first.movedBeyondSlop) return;
     _consumed = true;
     _secondTapCandidate = false;
-    if (_review) return; // 10.5: ignored in Review
+    if (_inReview) {
+      // Hold to send: opens Destination_Mode (incoming-message-reader 9.2).
+      widget.onReviewLongPress?.call();
+      return;
+    }
+    if (_review) return; // Destination: ignored (9.16)
     widget.onLongPress();
   }
 

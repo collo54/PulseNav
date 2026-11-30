@@ -36,6 +36,9 @@ interface AiDelegate {
 
     /** Text-only Format_Request. [inferenceMode] is an `InferenceModeName` name (validated by [ArgValidator]). */
     suspend fun formatMessage(text: String, cloudModel: String, inferenceMode: String): FormatResult
+
+    /** Text-only summary request over a stored message body. Returns the raw model text or NoResult. */
+    suspend fun summarizeMessage(body: String, cloudModel: String, inferenceMode: String): FormatResult
 }
 
 /** Runtime permission hooks. Both calls happen on the main thread. */
@@ -143,5 +146,7 @@ class NoOpAiDelegate : AiDelegate {
     override fun setReadingMode(mode: String) {}
     override fun cancelAll() {}
     override suspend fun formatMessage(text: String, cloudModel: String, inferenceMode: String): FormatResult =
+        FormatResult.NoResult
+    override suspend fun summarizeMessage(body: String, cloudModel: String, inferenceMode: String): FormatResult =
         FormatResult.NoResult
 }
