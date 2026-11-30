@@ -14,7 +14,7 @@ Requirement references use the form `N.M` for Requirement N, acceptance criterio
   - [x] 1.1 Migrate the Android package from com.pulsenav.pulsenav to com.pulsenav.app
     - In `android/app/build.gradle.kts` set `namespace` and `applicationId` to `com.pulsenav.app` and `minSdk = 26`
     - Move `MainActivity.kt` to `android/app/src/main/kotlin/com/pulsenav/app/` and update its `package` line; delete the old `com/pulsenav/pulsenav` directory
-    - Update the main, debug and profile `AndroidManifest.xml` files: remove old package references, register `android:name=".PulseNavApplication"`, add `CAMERA` and `VIBRATE` permissions
+    - Update the main, debug and profile `AndroidManifest.xml` files: remove old package references, register `android:name=".PulseNavApplication"`, add `CAMERA` and `VIBRATE` permissions (the optional `READ_CONTACTS` of the incoming-message-reader spec is the only later exception)
     - Create empty `bridge/`, `haptics/`, `vision/`, `ai/` packages and a minimal `PulseNavApplication.kt` that calls `FirebaseApp.initializeApp`
     - Document in a code comment or checklist that the new Firebase app registration, `google-services.json` and `flutterfire configure` output are done by hand and not committed with secrets
     - _Requirements: 1.1, 1.15, 6.1_
@@ -340,7 +340,7 @@ Requirement references use the form `N.M` for Requirement N, acceptance criterio
 
   - [x] 5.27 Implement the Oscilloscope, status pills and Live_Reader_Screen
     - Create `ui/widgets/morse_oscilloscope.dart` (animates dot and dash within 20 ms of each pulse start and end, shows raw OCR text and the Morse string), `ui/widgets/telemetry_badges.dart` (OFFLINE / AIRPLANE MODE within 1 s of a connectivity change, ON-DEVICE vs CLOUD FALLBACK vs DEEP VERIFY with model state, SPELL vs SMART GLANCE; icon plus text), `screens/live_reader_screen.dart` (camera preview, fingertip reticle, ROI box per frame, tracking-unavailable indicator, on-device model state)
-    - (Live Reader is the only screen where a volume key starts Smart Glance or Deep Verify; `TactileKeyboardScreen` and its `ShowScreen` also set `volumeKeysActive` under the tactile-keyboard spec, and `CalibrationScreen` never does.)
+    - (Live Reader is the only screen where a volume key starts Smart Glance or Deep Verify; `TactileKeyboardScreen` and its `ShowScreen` also set `volumeKeysActive` under the tactile-keyboard spec, as does `MessageReaderScreen` under the incoming-message-reader spec, and `CalibrationScreen` never does.)
     - Call `setVolumeKeysActive(true)` when the screen becomes active and `false` when inactive; place the Oscilloscope in both layouts
     - _Requirements: 1.11, 6.12, 7.7, 7.13, 7.14, 7.15, 2.7_
 

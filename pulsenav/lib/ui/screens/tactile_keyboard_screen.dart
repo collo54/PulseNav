@@ -11,6 +11,10 @@ import '../../core/keyboard_pager.dart';
 import '../../core/keyboard_volume_action.dart';
 import '../../core/morse_cheat_sheet.dart';
 import '../../core/morse_codec.dart';
+import '../../core/contact_volume_action.dart';
+import '../../datamodels/contact_entry.dart';
+import '../../datamodels/destination_option.dart';
+import '../../datamodels/incoming_message.dart';
 import '../../datamodels/keyboard_state.dart';
 import '../../datamodels/route_event.dart';
 import '../../providers/keyboard_provider.dart';
@@ -32,12 +36,24 @@ abstract final class TactileKeyboardTexts {
   static const String emptyBuffer = 'No characters yet';
   static const String emptyQuadrant = 'Empty';
   static const String reviewInstruction =
-      'Double tap to confirm. Swipe left to edit.';
+      'Double tap to show. Hold to send. Swipe left to edit.';
+  static const String destinationInstruction =
+      'Volume keys choose. Double tap to select. Swipe left to go back.';
+  static const String contactInstruction =
+      'Volume keys change page. Tap to hear the name. Double tap to select. '
+      'Swipe left to go back.';
+  static const String contactHandOffNote =
+      'The messaging app opens with your message. Someone must press send '
+      'there.';
+  static const String contactsClosed = 'Contacts closed';
   static String page(int n) => 'Page $n of ${KeyboardPager.lastPage}';
+  static String contactPageOf(int p, int n) => 'Page $p of $n';
   static String mode(KeyboardMode m) => switch (m) {
         KeyboardMode.compose => 'Compose',
         KeyboardMode.formatting => 'Formatting',
         KeyboardMode.review => 'Review',
+        KeyboardMode.destination => 'Destination',
+        KeyboardMode.contactPage => 'Contacts',
       };
 }
 
@@ -57,10 +73,24 @@ String quadrantSemanticsLabel(String char, int quadrant) {
   return '$char, $words, $position';
 }
 
+/// Name shown for a contact entry: its display name, or its label (the phone
+/// digits) when the name is empty (incoming-message-reader 12.8).
+@visibleForTesting
+String contactShownName(ContactEntry e) =>
+    e.displayName.isEmpty ? e.label : e.displayName;
+
+/// Semantics label of a non-empty contact quadrant (requirement 12.23).
+@visibleForTesting
+String contactSemanticsLabel(ContactEntry e, int n, int total) =>
+    '${contactShownName(e)}, contact $n of $total';
+
 /// Tactile keyboard: four large quadrants under a status header
 /// (tactile-keyboard requirements 1.5 to 1.7, 3, 13 and 14).
 class TactileKeyboardScreen extends ConsumerStatefulWidget {
-  const TactileKeyboardScreen({super.key});
+  const TactileKeyboardScreen({super.key, this.replyTarget});
+
+  /// Preset Reply_Target when the screen opens from the reader.
+  final IncomingMessage? replyTarget;
 
   @override
   ConsumerState<TactileKeyboardScreen> createState() =>
@@ -88,7 +118,7 @@ class _TactileKeyboardScreenState extends ConsumerState<TactileKeyboardScreen>
     WidgetsBinding.instance.addObserver(this);
     // Provider state may not change while the tree builds.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _notifier.open();
+      if (mounted) _notifier.open(replyTarget: widget.replyTarget);
     });
   }
 
@@ -97,6 +127,8 @@ class _TactileKeyboardScreenState extends ConsumerState<TactileKeyboardScreen>
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       _notifier.onAppPaused();
+    } else if (state == AppLifecycleState.resumed) {
+      _notifier.onAppResumed();
     }
   }
 
@@ -197,15 +229,60 @@ class _TactileKeyboardScreenState extends ConsumerState<TactileKeyboardScreen>
 
   void _onExplore(int q) {
     final s = ref.read(keyboardProvider);
+    if (s.mode == KeyboardMode.contactPage) {
+      if (q >= s.contactEntries.length) {
+        _notifier.onContactEmptyQuadrantTap();
+        return;
+      }
+      if (!s.sendAttemptRunning) _markPlayback(s.contactEntries[q].label);
+      _notifier.onContactTap(q);
+      return;
+    }
     if (s.mode == KeyboardMode.compose) _markPlayback(_charAt(s.page, q));
     _notifier.onExploreTap(q);
   }
 
+  /// Double tap on a quadrant: commit in Compose, select in Contact_Page_Mode.
+  void _onCommit(int q) {
+    if (ref.read(keyboardProvider).mode == KeyboardMode.contactPage) {
+      _notifier.onContactDoubleTap(q);
+      return;
+    }
+    _notifier.onCommitTap(q);
+  }
+
+  /// Left swipe in a quadrant mode: delete in Compose, back in Contact_Page.
+  void _onSwipe() {
+    if (ref.read(keyboardProvider).mode == KeyboardMode.contactPage) {
+      _notifier.onContactSwipeLeft();
+      return;
+    }
+    _notifier.onDeleteSwipe();
+  }
+
   void _onReplay() {
-    final text = ref.read(keyboardProvider).formattedMessage;
+    final s = ref.read(keyboardProvider);
+    if (s.mode == KeyboardMode.destination) {
+      final label = s.currentOption?.label;
+      if (label != null) _markPlayback(label);
+      _notifier.onDestinationReplayTap();
+      return;
+    }
+    final text = s.formattedMessage;
     if (text != null) _markPlayback(text);
     _notifier.onReviewReplayTap();
   }
+
+  bool get _inDestination =>
+      ref.read(keyboardProvider).mode == KeyboardMode.destination;
+
+  void _onConfirm() => _inDestination
+      ? _notifier.onDestinationDoubleTap()
+      : _notifier.onReviewConfirm();
+
+  void _onDiscard() => _inDestination
+      ? _notifier.onDestinationSwipeLeft()
+      : _notifier.onReviewDiscard();
 
   // ---------------------------------------------------------------- build
 
@@ -246,6 +323,26 @@ class _TactileKeyboardScreenState extends ConsumerState<TactileKeyboardScreen>
         }
       },
     );
+    ref.listen<KeyboardMode>(
+      keyboardProvider.select((s) => s.mode),
+      (prev, next) {
+        // Mode end (requirement 12.23): announce unless the reducer already
+        // announced something for this transition.
+        if (prev != KeyboardMode.contactPage ||
+            next == KeyboardMode.contactPage) {
+          return;
+        }
+        final before = ref.read(keyboardAnnouncementProvider)?.id;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          if (ref.read(keyboardAnnouncementProvider)?.id == before) {
+            ref
+                .read(keyboardAnnouncementProvider.notifier)
+                .announce(TactileKeyboardTexts.contactsClosed);
+          }
+        });
+      },
+    );
     ref.listen<int>(
       keyboardProvider.select((s) => s.buffer.length),
       (_, _) {
@@ -277,7 +374,7 @@ class _TactileKeyboardScreenState extends ConsumerState<TactileKeyboardScreen>
                   palette: p,
                   tilesController: _tilesController,
                   onBack: () => Navigator.of(context).maybePop(),
-                  modeActions: _modeActions(),
+                  modeActions: _modeActions(state.mode),
                 ),
               ),
               Expanded(
@@ -285,22 +382,23 @@ class _TactileKeyboardScreenState extends ConsumerState<TactileKeyboardScreen>
                   key: _surfaceKey,
                   mode: state.mode,
                   onExploreTap: _onExplore,
-                  onCommitTap: _notifier.onCommitTap,
-                  onDeleteSwipe: _notifier.onDeleteSwipe,
+                  onCommitTap: _onCommit,
+                  onDeleteSwipe: _onSwipe,
                   onClearTwoFingerTap: _notifier.onClearTwoFingerTap,
                   onLongPress: _notifier.onLongPressAccepted,
-                  onReviewConfirm: _notifier.onReviewConfirm,
-                  onReviewDiscard: _notifier.onReviewDiscard,
+                  onReviewConfirm: _onConfirm,
+                  onReviewDiscard: _onDiscard,
                   onReviewReplay: _onReplay,
+                  onReviewLongPress: _notifier.onDestinationLongPress,
                   isPlaybackRunning: _isPlaybackRunning,
                   onStopPlayback: _stopPlayback,
                   onPressedQuadrantChanged: _notifier.setPressedQuadrant,
                   child: _QuadrantGrid(
                     state: state,
                     palette: p,
-                    onCommit: _notifier.onCommitTap,
+                    onCommit: _onCommit,
                     onExplore: _onExplore,
-                    onConfirm: _notifier.onReviewConfirm,
+                    onConfirm: _onConfirm,
                     onReplay: _onReplay,
                   ),
                 ),
@@ -323,7 +421,37 @@ class _TactileKeyboardScreenState extends ConsumerState<TactileKeyboardScreen>
     );
   }
 
-  Map<CustomSemanticsAction, VoidCallback> _modeActions() => {
+  Map<CustomSemanticsAction, VoidCallback> _modeActions(KeyboardMode mode) {
+    if (mode == KeyboardMode.review) {
+      return {
+        const CustomSemanticsAction(label: 'Show message'):
+            _notifier.onReviewConfirm,
+        const CustomSemanticsAction(label: 'Send message'):
+            _notifier.onDestinationLongPress,
+      };
+    }
+    if (mode == KeyboardMode.destination) {
+      return {
+        const CustomSemanticsAction(label: 'Select option'):
+            _notifier.onDestinationDoubleTap,
+        const CustomSemanticsAction(label: 'Go back'):
+            _notifier.onDestinationSwipeLeft,
+      };
+    }
+    if (mode == KeyboardMode.contactPage) {
+      return {
+        const CustomSemanticsAction(label: 'Go back'):
+            _notifier.onContactSwipeLeft,
+        const CustomSemanticsAction(label: 'Next page'): () => _notifier
+            .onContactVolumeKeyAccepted(ContactVolumeActionKind.nextPage),
+        const CustomSemanticsAction(label: 'Previous page'): () => _notifier
+            .onContactVolumeKeyAccepted(ContactVolumeActionKind.previousPage),
+      };
+    }
+    return _composeActions();
+  }
+
+  Map<CustomSemanticsAction, VoidCallback> _composeActions() => {
         const CustomSemanticsAction(label: 'Format and send'):
             _notifier.onLongPressAccepted,
         const CustomSemanticsAction(label: 'Delete last character'):
@@ -360,11 +488,15 @@ class _Header extends StatelessWidget {
     final textStyle = AppTypography.body.copyWith(color: p.ink);
     final buffer = state.buffer;
     final review = state.mode == KeyboardMode.review;
+    final destination = state.mode == KeyboardMode.destination;
+    final contacts = state.mode == KeyboardMode.contactPage;
 
     final modeIcon = switch (state.mode) {
       KeyboardMode.compose => Icons.edit,
       KeyboardMode.formatting => Icons.hourglass_top,
       KeyboardMode.review => Icons.check_circle,
+      KeyboardMode.destination => Icons.send,
+      KeyboardMode.contactPage => Icons.contacts,
     };
 
     return DecoratedBox(
@@ -404,7 +536,12 @@ class _Header extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
-                          TactileKeyboardTexts.page(state.page),
+                          contacts
+                              ? TactileKeyboardTexts.contactPageOf(
+                                  state.contactPage,
+                                  state.contactPageCount,
+                                )
+                              : TactileKeyboardTexts.page(state.page),
                           style: AppTypography.tabular(
                             AppTypography.cardTitle.copyWith(color: p.ink),
                           ),
@@ -456,6 +593,18 @@ class _Header extends StatelessWidget {
                     ),
                     Text(
                       TactileKeyboardTexts.reviewInstruction,
+                      style: textStyle,
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                  ],
+                  if (destination) _DestinationPanel(state: state, palette: p),
+                  if (contacts) ...[
+                    Text(
+                      TactileKeyboardTexts.contactInstruction,
+                      style: textStyle,
+                    ),
+                    Text(
+                      TactileKeyboardTexts.contactHandOffNote,
                       style: textStyle,
                     ),
                     const SizedBox(height: AppSpacing.xxs),
@@ -525,6 +674,116 @@ class _Header extends StatelessWidget {
             fill: ChipFill.amber,
           ),
       };
+}
+
+class _DestinationPanel extends StatelessWidget {
+  const _DestinationPanel({required this.state, required this.palette});
+
+  final KeyboardState state;
+  final AppColorPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    final current = state.currentOption;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          TactileKeyboardTexts.destinationInstruction,
+          style: AppTypography.body.copyWith(color: p.ink),
+        ),
+        const SizedBox(height: AppSpacing.xxs),
+        if (state.contactNotice != null) ...[
+          Text(
+            state.contactNotice!,
+            style: AppTypography.cardTitle.copyWith(color: p.ink),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+        ],
+        for (var i = 0; i < state.destinationOptions.length; i++)
+          _OptionRow(
+            option: state.destinationOptions[i],
+            selected: i == state.currentOptionIndex,
+            palette: p,
+          ),
+        if (current != null && current.label.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.xxs),
+          ExcludeSemantics(
+            child: SizedBox(
+              height: 56,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: current.label.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(width: AppSpacing.xxs),
+                itemBuilder: (_, i) =>
+                    _MorseTile(char: current.label[i], palette: p),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: AppSpacing.xxs),
+      ],
+    );
+  }
+}
+
+class _OptionRow extends StatelessWidget {
+  const _OptionRow({
+    required this.option,
+    required this.selected,
+    required this.palette,
+  });
+
+  final DestinationOption option;
+  final bool selected;
+  final AppColorPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      selected: selected,
+      label: option.name,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: AppSpacing.xxs),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xs,
+          vertical: AppSpacing.xxs,
+        ),
+        decoration: BoxDecoration(
+          color: selected ? _tileFill(p, p.pastelSky) : p.surface,
+          borderRadius: AppSpacing.borderRadiusSegment,
+          border: Border.all(
+            color: p.outline,
+            width: selected ? p.outlineStrongWidth : p.outlineWidth,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              selected ? Icons.radio_button_checked : Icons.radio_button_off,
+              size: 20,
+              color: p.ink,
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: Text(
+                option.name,
+                style: AppTypography.cardTitle.copyWith(
+                  color: p.ink,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 String _glyphs(String char) => (MorseCodec.table[char] ?? '')
@@ -599,6 +858,28 @@ class _QuadrantGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (state.mode == KeyboardMode.contactPage) {
+      Widget contactCell(int i) => Expanded(
+            child: _ContactQuadrant(
+              index: i,
+              entry: i < state.contactEntries.length
+                  ? state.contactEntries[i]
+                  : null,
+              position: (state.contactPage - 1) * 4 + i + 1,
+              total: state.contactTotal,
+              pressed: state.pressedQuadrant == i,
+              palette: palette,
+              onSelect: () => onCommit(i),
+              onHear: () => onExplore(i),
+            ),
+          );
+      return Column(
+        children: [
+          Expanded(child: Row(children: [contactCell(0), contactCell(1)])),
+          Expanded(child: Row(children: [contactCell(2), contactCell(3)])),
+        ],
+      );
+    }
     final page = KeyboardPager.pageAt(state.page);
     final chars = page?.quadrants ?? const ['', '', '', ''];
     Widget cell(int i) => Expanded(
@@ -608,10 +889,12 @@ class _QuadrantGrid extends StatelessWidget {
             pressed: state.pressedQuadrant == i,
             palette: palette,
             // In Review the activate action confirms, like a double tap.
-            onActivate: state.mode == KeyboardMode.review
+            onActivate: state.mode == KeyboardMode.review ||
+                    state.mode == KeyboardMode.destination
                 ? onConfirm
                 : () => onCommit(i),
-            onExplore: state.mode == KeyboardMode.review
+            onExplore: state.mode == KeyboardMode.review ||
+                    state.mode == KeyboardMode.destination
                 ? onReplay
                 : () => onExplore(i),
           ),
@@ -710,6 +993,112 @@ class _Quadrant extends StatelessWidget {
           ? null
           : {const CustomSemanticsAction(label: 'Explore'): onExplore},
       child: visual,
+    );
+  }
+}
+
+/// One quadrant of Contact_Page_Mode: the contact name (at least 24 sp, at
+/// most 2 lines, "…" when longer) above the Morse tiles of its label
+/// (incoming-message-reader 12.7, 12.8, 12.23, 17.11, 17.12).
+class _ContactQuadrant extends StatelessWidget {
+  const _ContactQuadrant({
+    required this.index,
+    required this.entry,
+    required this.position,
+    required this.total,
+    required this.pressed,
+    required this.palette,
+    required this.onSelect,
+    required this.onHear,
+  });
+
+  final int index;
+  final ContactEntry? entry;
+  final int position;
+  final int total;
+  final bool pressed;
+  final AppColorPalette palette;
+  final VoidCallback onSelect;
+  final VoidCallback onHear;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    final e = entry;
+    final empty = e == null;
+    final pastel = [
+      p.pastelPeriwinkle,
+      p.pastelSky,
+      p.pastelMint,
+      p.pastelAmber,
+    ][index];
+    final fill = empty ? p.surface : _tileFill(p, pastel);
+    final fg = empty ? p.inkSecondary : p.onFill(fill);
+    final width = pressed ? p.outlineStrongWidth : p.outlineWidth;
+
+    final Widget content = empty
+        ? Text(
+            TactileKeyboardTexts.emptyQuadrant,
+            style: AppTypography.cardTitle.copyWith(color: fg),
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  contactShownName(e),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppTypography.fontFamily,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    height: 1.15,
+                    color: fg,
+                  ),
+                ),
+              ),
+              if (e.label.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xxs),
+                ExcludeSemantics(
+                  child: SizedBox(
+                    height: 56,
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      scrollDirection: Axis.horizontal,
+                      itemCount: e.label.length,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(width: AppSpacing.xxs),
+                      itemBuilder: (_, i) => e.label[i] == ' '
+                          ? const SizedBox(width: AppSpacing.xs)
+                          : _MorseTile(char: e.label[i], palette: p),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          );
+
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      button: !empty,
+      label: empty ? 'Empty' : contactSemanticsLabel(e, position, total),
+      onTap: empty ? null : onSelect,
+      customSemanticsActions: empty
+          ? null
+          : {const CustomSemanticsAction(label: 'Hear name'): onHear},
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: fill,
+          border: Border.all(color: p.outline, width: width),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xs),
+          child: Center(child: content),
+        ),
+      ),
     );
   }
 }

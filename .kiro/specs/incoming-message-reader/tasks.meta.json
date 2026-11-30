@@ -1,0 +1,1581 @@
+{
+  "pbtResults": {
+    "2.7 Write Kotlin property test for store ordering": {
+      "status": "passed",
+      "lastRunTimestamp": 1795996246150
+    },
+    "2.2 Write Kotlin property test for sender number derivation": {
+      "status": "passed",
+      "lastRunTimestamp": 1795997543543
+    },
+    "2.6 Write Kotlin property test for store de-duplication and capacity": {
+      "status": "passed",
+      "lastRunTimestamp": 1795997631560
+    },
+    "3.3 Write property test for summary fallback determinism": {
+      "status": "passed",
+      "lastRunTimestamp": 1795997900904
+    },
+    "3.2 Write property test for the summary sanitizer": {
+      "status": "passed",
+      "lastRunTimestamp": 1795997922665
+    },
+    "3.5 Write property test for the reader volume action": {
+      "status": "passed",
+      "lastRunTimestamp": 1795998436961
+    },
+    "3.8 Write property test for the destination volume action": {
+      "status": "passed",
+      "lastRunTimestamp": 1795998440426
+    },
+    "3.10 Write property test for the contact volume action": {
+      "status": "passed",
+      "lastRunTimestamp": 1795998448541
+    },
+    "3.9 Write property test for the destination option index": {
+      "status": "passed",
+      "lastRunTimestamp": 1795998474963
+    },
+    "3.6 Write property test for reader selection index": {
+      "status": "passed",
+      "lastRunTimestamp": 1795999017059
+    },
+    "3.13 Write property test for message cue distinctness": {
+      "status": "passed",
+      "lastRunTimestamp": 1795999141181
+    },
+    "3.14 Write property test for message cue shape": {
+      "status": "passed",
+      "lastRunTimestamp": 1795999149660
+    },
+    "3.16 Write property test for the Incoming_Message round trip": {
+      "status": "passed",
+      "lastRunTimestamp": 1795999162979
+    },
+    "3.20 Write property test for the policy navigation filter": {
+      "status": "passed",
+      "lastRunTimestamp": 1795999207437
+    },
+    "3.17 Write property test for the contact page round trip": {
+      "status": "passed",
+      "lastRunTimestamp": 1795999235764
+    },
+    "3.18 Write property test for the destination label": {
+      "status": "passed",
+      "lastRunTimestamp": 1795999428870
+    },
+    "9.6 Write property test for the Destination_Mode state machine": {
+      "status": "passed",
+      "lastRunTimestamp": 1796005207410
+    },
+    "12.11 Write the bundled policy copy byte-identity test": {
+      "status": "passed",
+      "lastRunTimestamp": 1796006402450
+    }
+  },
+  "executionHistory": {
+    "1.1 Add the `READ_CONTACTS` permission and the `webview_flutter` dependency": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994039037
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994074869
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994432466
+      }
+    ],
+    "1.2 Write the merged-manifest JVM test": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994040479
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995164029
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995475183
+      }
+    ],
+    "1.3 Define the bridge command, event and result constants on both sides": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994040817
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994444812
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995037801
+      }
+    ],
+    "1.4 Add the new `ArgValidator` functions": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994041064
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995164580
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995475605
+      }
+    ],
+    "2.1 Create `SenderNumberDeriver`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994041259
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994075088
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994433863
+      }
+    ],
+    "2.3 Create `NotificationParser` and `ParsedNotificationInput`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994041489
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994445131
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995038106
+      }
+    ],
+    "2.4 Write unit tests for `NotificationParser`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994041660
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995165040
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995476279
+      }
+    ],
+    "2.5 Create `MessageStore`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994041836
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994445496
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995038566
+      }
+    ],
+    "2.8 Create `ConfirmationLedger`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994042054
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994446222
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995038982
+      }
+    ],
+    "2.10 Create `ContactOrdering`, `ContactPaging` and `ContactLabel`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994042348
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994446620
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995039709
+      }
+    ],
+    "3.1 Create `SummarySanitizer` and `SummaryFallback`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994042603
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994075428
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994433109
+      }
+    ],
+    "3.4 Create `ReaderVolumeAction` and a clamped index stepper": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994042795
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994076008
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994432133
+      }
+    ],
+    "3.7 Create `DestinationVolumeAction` and `ContactVolumeAction`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994042970
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995165442
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995477013
+      }
+    ],
+    "3.11 Create `MessageHapticSignatures`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994043160
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995050476
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995144666
+      }
+    ],
+    "3.12 Add the Kotlin `messageReady` cue constants": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994043366
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995050792
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995145492
+      }
+    ],
+    "3.15 Create the message data models and `DestinationLabel`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994043577
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995165941
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995477529
+      }
+    ],
+    "3.19 Create `PolicyNavigationFilter`, `LegalUrls` and `DownloadUrls`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994043820
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995051210
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995146302
+      }
+    ],
+    "3.21 Write the legal URL single-definition test": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994044069
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995490194
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995884824
+      }
+    ],
+    "4. Checkpoint - policy-safe base and pure cores": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994044394
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796000365750
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796000709486
+      }
+    ],
+    "5.1 Add the `SummarizeMessage` purpose, `SummaryPrompt` and `HybridTactileExtractor.summarizeMessage`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994044599
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999473835
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796000301807
+      }
+    ],
+    "5.2 Write Kotlin tests for the summary path": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994044809
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796002311747
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796002685907
+      }
+    ],
+    "5.3 Create `AllowListStore`, `MessageListenerService` and the manifest entry": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994045011
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999473430
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796000302505
+      }
+    ],
+    "5.4 Add the message commands to `PulseNavBridge`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994045265
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796000770528
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796002287316
+      }
+    ],
+    "5.5 Write Kotlin tests for the message bridge commands": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994045497
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796002312209
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796002685423
+      }
+    ],
+    "5.6 Add the message methods to `NativeBridgeService` and `FakeNativeBridge`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994045686
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999474128
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796000303276
+      }
+    ],
+    "5.7 Write unit tests for the message methods of `NativeBridgeService`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994045863
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796000770991
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796002287621
+      }
+    ],
+    "6. Checkpoint - listener, store and bridge": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994046085
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796008301871
+      }
+    ],
+    "7.1 Create `MessageConsentNotifier` and the disclosure constants": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994046330
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796000772093
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796002288668
+      }
+    ],
+    "7.2 Create `MessageReaderNotifier` and `MessageReaderState`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994046732
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796002312914
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796002686613
+      }
+    ],
+    "7.3 Write unit tests for the consent and reader notifiers": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994046994
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796002712255
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796003399757
+      }
+    ],
+    "7.4 Create `NotificationSetupScreen`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994047188
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796002713084
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796003400188
+      }
+    ],
+    "7.5 Create `MessageReaderScreen`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994047388
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796003443096
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796004112319
+      }
+    ],
+    "7.6 Add the \"Messages\" card to `CalibrationScreen`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994047608
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796004138215
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796005025322
+      }
+    ],
+    "7.7 Write widget tests for the setup screen, reader screen and Messages card": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994047808
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796005051106
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796006112343
+      }
+    ],
+    "8. Checkpoint - MVP read path": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994048172
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796008302618
+      }
+    ],
+    "9.1 Create `ReplySender` and `HandOffLauncher`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994048382
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796000772452
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796002289182
+      }
+    ],
+    "9.2 Add `sendReply`, `launchSmsCompose` and `shareText` to `PulseNavBridge`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994048602
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796002713928
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796003399087
+      }
+    ],
+    "9.3 Write Kotlin tests for reply and hand-off": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994048888
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796003443498
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796004113590
+      }
+    ],
+    "9.4 Add `sendReply`, `launchSmsCompose` and `shareText` to `NativeBridgeService` and the fake": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994049391
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796002313229
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796002687051
+      }
+    ],
+    "9.5 Extend `KeyboardMode`, `KeyboardState` and `KeyboardReducer` for Destination_Mode": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994049626
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999474690
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796000304327
+      }
+    ],
+    "9.7 Extend `KeyboardNotifier` with the Destination_Mode flow": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994049859
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796002715273
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796003399317
+      }
+    ],
+    "9.8 Update the gesture surface and `TactileKeyboardScreen` for Destination_Mode": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994050193
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796003443885
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796004112908
+      }
+    ],
+    "9.9 Write unit and widget tests for Destination_Mode": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994050463
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796004138762
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796005025578
+      }
+    ],
+    "10.1 Create `ContactDirectory`, the permission and pick coordinators, and the contact bridge commands": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994050740
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796003444439
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796004113870
+      }
+    ],
+    "10.2 Write Kotlin tests for the contact bridge commands": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994050988
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796004139081
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796005025980
+      }
+    ],
+    "10.3 Add the contact methods to `NativeBridgeService` and the fake": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994051190
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796004139368
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796005026488
+      }
+    ],
+    "10.4 Extend the reducer and notifier with `ContactPageMode`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994051410
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796005050698
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796006111985
+      }
+    ],
+    "10.5 Update `TactileKeyboardScreen` for Contact_Page_Mode": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994051623
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796006140441
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796006676287
+      }
+    ],
+    "10.6 Add the Contacts section to `NotificationSetupScreen`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994051838
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796006140940
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796006677055
+      }
+    ],
+    "10.7 Write unit and widget tests for the contact flow": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994052099
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796006678655
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796007795332
+      }
+    ],
+    "11. Checkpoint - Send paths and Contact page": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994052347
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796008303239
+      }
+    ],
+    "12.1 Write the static Policy_Pages": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994052596
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796000771502
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796002288005
+      }
+    ],
+    "12.2 Write `docs/play-data-disclosure.md`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994052863
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796002312516
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796002686237
+      }
+    ],
+    "12.3 Add the `hosting` section to `firebase.json`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994053086
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994076649
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994432685
+      }
+    ],
+    "12.4 Create the deploy check script": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994053365
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995051507
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995146913
+      }
+    ],
+    "12.5 Create the Web_Entry_Point and the Project_Website": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994053658
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995490718
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995885509
+      }
+    ],
+    "12.6 Create `PolicyViewerScreen`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994053915
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796002714751
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796003398762
+      }
+    ],
+    "12.7 Add the policy entry points": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994054143
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796005050183
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796006111168
+      }
+    ],
+    "12.8 Write the policy page disclosure test": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994054437
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796003444823
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796004113308
+      }
+    ],
+    "12.9 Write the hosting and deploy check tests": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994054849
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995490981
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995885983
+      }
+    ],
+    "12.12 Write the Project_Website tests": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994055102
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999475319
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796000305078
+      }
+    ],
+    "12.13 Write widget tests for `PolicyViewerScreen`": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994055337
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796004139739
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796005026933
+      }
+    ],
+    "12.14 Write widget tests for the policy entry points": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994055559
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796006141439
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796006678402
+      }
+    ],
+    "13. Checkpoint - policy pages and website": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994055854
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796008303985
+      }
+    ],
+    "14.1 Apply the \"Changes Needed in Existing Specs\" edits": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994056142
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796006142392
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796006678102
+      }
+    ],
+    "15. Final checkpoint - MVP complete": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795994056397
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796007795948
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796008300926
+      }
+    ],
+    "1. Policy-safe manifest, dependencies and bridge contract": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995476005
+      }
+    ],
+    "2. Pure Kotlin cores": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995476526
+      }
+    ],
+    "3. Pure Dart cores and data models": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995885293
+      }
+    ],
+    "1.5 Write Kotlin property test for `ArgValidator` error conditions": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995963301
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795996014131
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795997715407
+      }
+    ],
+    "2.2 Write Kotlin property test for sender number derivation": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995963647
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795996014443
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795997716004
+      }
+    ],
+    "2.6 Write Kotlin property test for store de-duplication and capacity": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995963881
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795996014896
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795997716290
+      }
+    ],
+    "2.7 Write Kotlin property test for store ordering": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995964185
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795996015252
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795997716847
+      }
+    ],
+    "2.9 Write Kotlin property test for at-most-once acceptance": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995964748
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795996015697
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795997717510
+      }
+    ],
+    "2.11 Write Kotlin property test for contact paging": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995965357
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795997730428
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795998309640
+      }
+    ],
+    "2.12 Write Kotlin property test for contact ordering": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995966234
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795997731121
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795998310098
+      }
+    ],
+    "2.13 Write Kotlin property test for contact labels": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995967019
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795997731962
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795998311089
+      }
+    ],
+    "3.2 Write property test for the summary sanitizer": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995967812
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795997732637
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795998311777
+      }
+    ],
+    "3.3 Write property test for summary fallback determinism": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795995968377
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795997733231
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795998312356
+      }
+    ],
+    "3.5 Write property test for the reader volume action": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795998324853
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999042552
+      }
+    ],
+    "3.6 Write property test for reader selection index": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795998325751
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999043220
+      }
+    ],
+    "3.8 Write property test for the destination volume action": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795998326086
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999044115
+      }
+    ],
+    "3.9 Write property test for the destination option index": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795998326464
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999044876
+      }
+    ],
+    "3.10 Write property test for the contact volume action": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795998326798
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999045568
+      }
+    ],
+    "3.13 Write property test for message cue distinctness": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999046407
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999262469
+      }
+    ],
+    "3.14 Write property test for message cue shape": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999047164
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999263442
+      }
+    ],
+    "3.16 Write property test for the Incoming_Message round trip": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999048076
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999264280
+      }
+    ],
+    "3.17 Write property test for the contact page round trip": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999048846
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999264814
+      }
+    ],
+    "3.18 Write property test for the destination label": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999049663
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999455497
+      }
+    ],
+    "3.20 Write property test for the policy navigation filter": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999050299
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1795999265291
+      }
+    ],
+    "9. Keyboard Destination_Mode: Reply, SMS compose, Share": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796005026238
+      }
+    ],
+    "9.6 Write property test for the Destination_Mode state machine": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796005051869
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796006112614
+      }
+    ],
+    "12.10 Write the web entry point import graph test": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796005052540
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796006113779
+      }
+    ],
+    "7. Setup, consent and reader screens": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796006113515
+      }
+    ],
+    "12.11 Write the bundled policy copy byte-identity test": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796006142103
+      },
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796006677589
+      }
+    ],
+    "14. Update the existing specs and the bridge skill": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796006678983
+      }
+    ],
+    "12. Policy pages, hosting, Project_Website and in-app Policy_Viewer_Screen": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796006679445
+      }
+    ],
+    "10. Tactile Contact page and system picker fallback": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796007796266
+      }
+    ],
+    "5. Listener service, message bridge commands and summary path": [
+      {
+        "executionId": "29710916-ead9-4be1-a3d3-8871cca557e3",
+        "chatSessionId": "sess_dde1ee4e-ec5f-403d-b60e-e15d95fdcea6",
+        "timestamp": 1796008360673
+      }
+    ]
+  }
+}

@@ -9,10 +9,80 @@ const String kTelemetryChannelName = 'com.pulsenav.app/telemetry';
 const String kCmdFormatMessage = 'formatMessage';
 const String kCmdSetGestureExclusionRects = 'setGestureExclusionRects';
 
+/// Incoming message reader command names. Must match BridgeContract.kt.
+const String kCmdGetNotificationAccessState = 'getNotificationAccessState';
+const String kCmdOpenNotificationAccessSettings =
+    'openNotificationAccessSettings';
+const String kCmdOpenAppInfoSettings = 'openAppInfoSettings';
+const String kCmdRebindListener = 'rebindListener';
+const String kCmdGetAllowedApps = 'getAllowedApps';
+const String kCmdSetAllowedApps = 'setAllowedApps';
+const String kCmdListMessages = 'listMessages';
+const String kCmdGetMessageText = 'getMessageText';
+const String kCmdMarkRead = 'markRead';
+const String kCmdClearMessages = 'clearMessages';
+const String kCmdSummarizeMessage = 'summarizeMessage';
+const String kCmdSendReply = 'sendReply';
+const String kCmdLaunchSmsCompose = 'launchSmsCompose';
+const String kCmdShareText = 'shareText';
+const String kCmdPickContact = 'pickContact';
+const String kCmdGetContactPermissionState = 'getContactPermissionState';
+const String kCmdRequestContactPermission = 'requestContactPermission';
+const String kCmdListContactPage = 'listContactPage';
+const String kCmdClearContactList = 'clearContactList';
+
+/// Telemetry EventChannel `type` values for the message reader.
+const String kEventMessagePosted = 'messagePosted';
+const String kEventMessageRemoved = 'messageRemoved';
+const String kEventListenerState = 'listenerState';
+
+/// `sendReply` result strings.
+const String kResultHanded = 'handed';
+const String kResultNoReplyAction = 'no_reply_action';
+const String kResultExpired = 'expired';
+
+/// Result strings shared by `sendReply`, `launchSmsCompose` and `shareText`.
+const String kResultDuplicate = 'duplicate';
+const String kResultFailed = 'failed';
+
+/// `launchSmsCompose` and `shareText` result strings.
+const String kResultLaunched = 'launched';
+const String kResultNoNumber = 'no_number';
+const String kResultNoApp = 'no_app';
+
+/// `pickContact` result strings.
+const String kResultPicked = 'picked';
+const String kResultCancelled = 'cancelled';
+
+/// `requestContactPermission` result strings.
+const String kResultGranted = 'granted';
+const String kResultDenied = 'denied';
+const String kResultBlocked = 'blocked';
+
+/// `listContactPage` status strings.
+const String kStatusOk = 'ok';
+const String kStatusNoPermission = 'no_permission';
+const String kStatusFailed = 'failed';
+
+/// `recipient.kind` values for `launchSmsCompose`.
+const String kRecipientKindMessageId = 'messageId';
+const String kRecipientKindContactToken = 'contactToken';
+const String kRecipientKindContactEntry = 'contactEntry';
+
+/// `summarizeMessage` route values.
+const String kRouteOnDevice = 'on_device';
+const String kRouteCloud = 'cloud';
+
 /// Argument bounds for the tactile keyboard commands. Dart checks them
 /// before the call; Kotlin `ArgValidator` checks them again.
 const int kFormatMessageMaxLength = 100;
 const int kMaxGestureExclusionRects = 8;
+
+/// Argument and result bounds for the message commands (requirement 14.1).
+const int kMessageIdMaxLength = 64;
+const int kMessageTextMaxLength = 500;
+const int kMaxAllowedAppEntries = 30;
+const int kMaxStoredMessages = 20;
 
 /// Fixed 3-letter curriculum blocks (Plaisier et al. 2020). Block `i` holds
 /// the letters of `kBlocks[i]`. The UI groups letters by this constant, not by

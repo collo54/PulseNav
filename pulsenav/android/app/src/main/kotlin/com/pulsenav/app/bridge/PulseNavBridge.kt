@@ -8,6 +8,15 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import com.pulsenav.app.ai.FormatResult
+import com.pulsenav.app.notifications.ConfirmationLedger
+import com.pulsenav.app.notifications.ContactPageResult
+import com.pulsenav.app.notifications.PickOutcome
+import com.pulsenav.app.notifications.HandOffLauncher
+import com.pulsenav.app.notifications.HandOffResult
+import com.pulsenav.app.notifications.MessageEvents
+import com.pulsenav.app.notifications.MessageStore
+import com.pulsenav.app.notifications.ReplyResult
+import com.pulsenav.app.notifications.ReplySender
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,6 +28,15 @@ const val COMMANDS_CHANNEL = "com.pulsenav.app/commands"
 const val TELEMETRY_CHANNEL = "com.pulsenav.app/telemetry"
 
 private const val CAMERA_START_TIMEOUT_MS = 5000L
+private const val SUMMARY_TIMEOUT_MS = 12000L
+private const val SEND_TIMEOUT_MS = 2000L
+
+/** Fields each message event may carry (requirement 14.2). Anything else is dropped before emitting. */
+private val MESSAGE_EVENT_FIELDS: Map<String, Set<String>> = mapOf(
+    BridgeContract.EVENT_MESSAGE_POSTED to setOf("type", "id", "appPackage", "canReply", "arrivedAtMs"),
+    BridgeContract.EVENT_MESSAGE_REMOVED to setOf("type", "id"),
+    BridgeContract.EVENT_LISTENER_STATE to setOf("type", "connected"),
+)
 
 class PulseNavBridge(
     messenger: BinaryMessenger,
@@ -27,6 +45,15 @@ class PulseNavBridge(
     private val ai: AiDelegate = NoOpAiDelegate(),
     private val permissions: PermissionDelegate = NoOpPermissionDelegate(),
     private val screen: ScreenDelegate = NoOpScreenDelegate(),
+    private val messageSystem: MessageSystemDelegate = NoOpMessageSystemDelegate(),
+    /** Null (default) makes every send reply `failed`. */
+    private val replySender: ReplySender? = null,
+    private val handOff: HandOffLauncher? = null,
+    /** Shared by sendReply, launchSmsCompose and shareText (at-most-once per Confirmation_Id). */
+    private val ledger: ConfirmationLedger = ConfirmationLedger(),
+    /** Resolves a `contactToken` or `contactEntry` recipient value to a number. Wired by the contact commands. */
+    private val contactNumber: (kind: String, value: String) -> String? = { _, _ -> null },
+    private val contacts: ContactsDelegate = NoOpContactsDelegate(),
 ) : MethodChannel.MethodCallHandler, EventChannel.StreamHandler {
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -44,14 +71,22 @@ class PulseNavBridge(
     @Volatile
     private var readingMode: String = "glance"
 
+    /** Installed in [MessageEvents] so the listener service can reach this bridge's sink. */
+    private val messageEmitter: (Map<String, Any?>) -> Unit = { event ->
+        val allowed = MESSAGE_EVENT_FIELDS[event["type"]]
+        if (allowed != null) emit(event.filterKeys { it in allowed })
+    }
+
     init {
         commands.setMethodCallHandler(this)
         telemetry.setStreamHandler(this)
+        MessageEvents.emitter = messageEmitter
     }
 
     /** Unregisters both channels and releases hardware. Call on engine detach. */
     fun dispose() {
         shutdownHardware()
+        if (MessageEvents.emitter === messageEmitter) MessageEvents.emitter = null
         commands.setMethodCallHandler(null)
         telemetry.setStreamHandler(null)
         sink = null
@@ -225,7 +260,280 @@ class PulseNavBridge(
                 reply.success(null)
             }
 
+            // ---- Incoming message reader commands (requirement 14) ----
+
+            // Revoked access empties the store (requirement 5.7).
+            BridgeContract.CMD_GET_NOTIFICATION_ACCESS_STATE -> withNoArgs(raw, reply) {
+                offMain(reply, mapOf("granted" to false, "connected" to false)) {
+                    val granted = messageSystem.isAccessGranted()
+                    if (!granted) MessageStore.onNotificationAccessRevoked()
+                    reply.success(mapOf("granted" to granted, "connected" to (granted && MessageStore.connected)))
+                }
+            }
+
+            BridgeContract.CMD_OPEN_NOTIFICATION_ACCESS_SETTINGS -> withNoArgs(raw, reply) {
+                reply.success(try { messageSystem.openNotificationAccessSettings() } catch (e: Exception) { false })
+            }
+
+            BridgeContract.CMD_OPEN_APP_INFO_SETTINGS -> withNoArgs(raw, reply) {
+                reply.success(try { messageSystem.openAppInfoSettings() } catch (e: Exception) { false })
+            }
+
+            BridgeContract.CMD_REBIND_LISTENER -> withNoArgs(raw, reply) {
+                offMain(reply, false) { reply.success(messageSystem.rebindListener()) }
+            }
+
+            BridgeContract.CMD_GET_ALLOWED_APPS -> withNoArgs(raw, reply) {
+                offMain(reply, emptyList<Any>()) { reply.success(messageSystem.allowedApps()) }
+            }
+
+            BridgeContract.CMD_SET_ALLOWED_APPS -> withValid(ArgValidator.setAllowedApps(raw), reply) { args ->
+                @Suppress("UNCHECKED_CAST")
+                val entries = args["entries"] as List<Map<String, Any>>
+                offMain(reply, false) { reply.success(messageSystem.setAllowedApps(entries)) }
+            }
+
+            // Maps carry no body, sender number or Reply_Action (MessageStore.toDartMap).
+            BridgeContract.CMD_LIST_MESSAGES -> withNoArgs(raw, reply) {
+                offMain(reply, emptyList<Any>()) { reply.success(MessageStore.list().map { it.toDartMap() }) }
+            }
+
+            BridgeContract.CMD_GET_MESSAGE_TEXT -> withValid(ArgValidator.getMessageText(raw), reply) { args ->
+                val id = args["id"] as String
+                offMain(reply, null) { reply.success(MessageStore.getText(id)) }
+            }
+
+            BridgeContract.CMD_MARK_READ -> withValid(ArgValidator.markRead(raw), reply) { args ->
+                val id = args["id"] as String
+                offMain(reply, false) { reply.success(MessageStore.markRead(id)) }
+            }
+
+            BridgeContract.CMD_CLEAR_MESSAGES -> withNoArgs(raw, reply) {
+                offMain(reply, false) {
+                    MessageStore.clear()
+                    reply.success(true)
+                }
+            }
+
+            // Reads the body from the store, so it never crosses the channel inbound. Replies within
+            // SUMMARY_TIMEOUT_MS with {summary, route}; unknown id, timeout and failure give summary null.
+            BridgeContract.CMD_SUMMARIZE_MESSAGE -> withValid(ArgValidator.summarizeMessage(raw), reply) { args ->
+                val id = args["id"] as String
+                val cloudModel = args["cloudModel"] as String
+                val mode = args["inferenceMode"] as String
+                // The extractor does not report which route answered, so the route follows the requested mode.
+                val route = if (mode == "ONLY_ON_DEVICE") BridgeContract.ROUTE_ON_DEVICE else BridgeContract.ROUTE_CLOUD
+                val none = mapOf("summary" to null, "route" to BridgeContract.ROUTE_ON_DEVICE)
+                offMain(reply, none) {
+                    val body = MessageStore.getText(id)
+                    if (body == null) {
+                        reply.success(none)
+                    } else {
+                        val out = withTimeoutOrNull(SUMMARY_TIMEOUT_MS) { ai.summarizeMessage(body, cloudModel, mode) }
+                        reply.success(
+                            when (out) {
+                                is FormatResult.Ok -> mapOf("summary" to out.text, "route" to route)
+                                else -> none
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Send commands (requirements 10 and 11). Each replies {result} once, within SEND_TIMEOUT_MS.
+            // No text, number or name is logged or emitted. A repeated Confirmation_Id replies duplicate
+            // with no side effect.
+            BridgeContract.CMD_SEND_REPLY -> withValid(ArgValidator.sendReply(raw), reply) { args ->
+                val id = args["id"] as String
+                val text = args["text"] as String
+                val confirmationId = args["confirmationId"] as Int
+                sendCommand(reply) {
+                    if (!ledger.tryAccept(confirmationId)) return@sendCommand BridgeContract.RESULT_DUPLICATE
+                    val message = MessageStore.get(id)
+                    val sender = replySender
+                    if (message == null) {
+                        BridgeContract.RESULT_NO_REPLY_ACTION
+                    } else if (sender == null) {
+                        BridgeContract.RESULT_FAILED
+                    } else {
+                        when (sender.send(message, text)) {
+                            ReplyResult.Handed -> BridgeContract.RESULT_HANDED
+                            ReplyResult.NoReplyAction -> BridgeContract.RESULT_NO_REPLY_ACTION
+                            ReplyResult.Expired -> BridgeContract.RESULT_EXPIRED
+                            ReplyResult.Failed -> BridgeContract.RESULT_FAILED
+                        }
+                    }
+                }
+            }
+
+            BridgeContract.CMD_LAUNCH_SMS_COMPOSE -> withValid(ArgValidator.launchSmsCompose(raw), reply) { args ->
+                @Suppress("UNCHECKED_CAST")
+                val recipient = args["recipient"] as Map<String, String>
+                val text = args["text"] as String
+                val confirmationId = args["confirmationId"] as Int
+                sendCommand(reply) {
+                    if (!ledger.tryAccept(confirmationId)) return@sendCommand BridgeContract.RESULT_DUPLICATE
+                    val kind = recipient.getValue("kind")
+                    val value = recipient.getValue("value")
+                    val number = if (kind == BridgeContract.RECIPIENT_KIND_MESSAGE_ID) {
+                        MessageStore.getSenderNumber(value)
+                    } else {
+                        contactNumber(kind, value)
+                    }
+                    if (number.isNullOrEmpty()) {
+                        BridgeContract.RESULT_NO_NUMBER
+                    } else {
+                        handOffResult(handOff?.launchSmsCompose(number, text))
+                    }
+                }
+            }
+
+            BridgeContract.CMD_SHARE_TEXT -> withValid(ArgValidator.shareText(raw), reply) { args ->
+                val text = args["text"] as String
+                val confirmationId = args["confirmationId"] as Int
+                sendCommand(reply) {
+                    if (!ledger.tryAccept(confirmationId)) return@sendCommand BridgeContract.RESULT_DUPLICATE
+                    handOffResult(handOff?.shareText(text))
+                }
+            }
+
+            // ---- Contact commands (requirements 11 and 12). No name, label or number is logged. ----
+
+            BridgeContract.CMD_GET_CONTACT_PERMISSION_STATE -> withNoArgs(raw, reply) {
+                offMain(reply, mapOf("granted" to false, "blocked" to false)) {
+                    val granted = contacts.isGranted()
+                    reply.success(mapOf("granted" to granted, "blocked" to (!granted && contacts.isBlocked())))
+                }
+            }
+
+            // Waits for the user, so there is no timeout. Not run in `scope`: the system dialog pauses
+            // the activity, and shutdownHardware must not cancel the pending reply.
+            BridgeContract.CMD_REQUEST_CONTACT_PERMISSION -> withNoArgs(raw, reply) {
+                try {
+                    contacts.requestPermission { status -> reply.success(mapOf("result" to status)) }
+                } catch (e: Exception) {
+                    reply.success(mapOf("result" to BridgeContract.RESULT_DENIED))
+                }
+            }
+
+            // Waits for the user, so there is no timeout. Same scope rule as requestContactPermission.
+            BridgeContract.CMD_PICK_CONTACT -> withNoArgs(raw, reply) {
+                try {
+                    contacts.pick { outcome -> reply.success(pickResult(outcome)) }
+                } catch (e: Exception) {
+                    reply.success(mapOf("result" to BridgeContract.RESULT_FAILED))
+                }
+            }
+
+            BridgeContract.CMD_LIST_CONTACT_PAGE -> withValid(ArgValidator.listContactPage(raw), reply) { args ->
+                val page = args["page"] as Int
+                val failed = contactPageMap(BridgeContract.STATUS_FAILED)
+                scope.launch {
+                    try {
+                        reply.success(withTimeoutOrNull(SEND_TIMEOUT_MS) { listContactPage(page) } ?: failed)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        reply.success(failed)
+                        throw e
+                    } catch (e: Exception) {
+                        reply.success(failed)
+                    }
+                }
+            }
+
+            BridgeContract.CMD_CLEAR_CONTACT_LIST -> withNoArgs(raw, reply) {
+                offMain(reply, false) { reply.success(contacts.clearList()) }
+            }
+
             else -> reply.notImplemented()
+        }
+    }
+
+    private fun pickResult(outcome: PickOutcome): Map<String, Any?> = when (outcome) {
+        is PickOutcome.Picked -> mapOf(
+            "result" to BridgeContract.RESULT_PICKED,
+            "token" to outcome.token,
+            "displayName" to outcome.displayName,
+        )
+        PickOutcome.Cancelled -> mapOf("result" to BridgeContract.RESULT_CANCELLED)
+        PickOutcome.Failed -> mapOf("result" to BridgeContract.RESULT_FAILED)
+    }
+
+    private fun contactPageMap(status: String, page: ContactPageResult? = null): Map<String, Any?> = mapOf(
+        "status" to status,
+        "total" to (page?.total ?: 0),
+        "pageCount" to (page?.pageCount ?: 0),
+        "entries" to (page?.entries.orEmpty().map {
+            mapOf("token" to it.token, "displayName" to it.displayName, "label" to it.label)
+        }),
+    )
+
+    /** Blocking read: callers run it off the main thread. */
+    private fun listContactPage(page: Int): Map<String, Any?> {
+        if (!contacts.isGranted()) return contactPageMap(BridgeContract.STATUS_NO_PERMISSION)
+        return try {
+            contactPageMap(BridgeContract.STATUS_OK, contacts.page(page))
+        } catch (e: SecurityException) {
+            contactPageMap(BridgeContract.STATUS_NO_PERMISSION)
+        }
+    }
+
+    @Volatile
+    private var handOffPending = false
+
+    /**
+     * Called from MainActivity.onResume. True once when the app returns to the foreground after a
+     * launched hand-off. Dart observes the same return through the Flutter lifecycle (resumed) and plays
+     * handoffReturned(), so no new event type is added to the contract.
+     */
+    fun onActivityResumed(): Boolean {
+        val pending = handOffPending
+        handOffPending = false
+        return pending
+    }
+
+    private fun handOffResult(result: HandOffResult?): String = when (result) {
+        HandOffResult.Launched -> {
+            handOffPending = true
+            BridgeContract.RESULT_LAUNCHED
+        }
+        HandOffResult.NoApp -> BridgeContract.RESULT_NO_APP
+        HandOffResult.Failed, null -> BridgeContract.RESULT_FAILED
+    }
+
+    /** Runs a send off the main thread and replies `{result}`; timeout, error or cancel reply `failed`. */
+    private fun sendCommand(reply: OnceReply, block: suspend () -> String) {
+        val failed = mapOf("result" to BridgeContract.RESULT_FAILED)
+        scope.launch {
+            try {
+                val result = withTimeoutOrNull(SEND_TIMEOUT_MS) { block() } ?: BridgeContract.RESULT_FAILED
+                reply.success(mapOf("result" to result))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                reply.success(failed)
+                throw e
+            } catch (e: Exception) {
+                reply.success(failed)
+            }
+        }
+    }
+
+    private inline fun withNoArgs(raw: Map<*, *>?, reply: OnceReply, block: () -> Unit) {
+        if (!noArgs(raw)) reply.error("invalid_arguments", "no arguments expected", null) else block()
+    }
+
+    /**
+     * Runs [block] on the background scope. An exception replies [fallback] (or an internal error when
+     * null), and cancellation by [shutdownHardware] still sends the one reply.
+     */
+    private fun offMain(reply: OnceReply, fallback: Any?, block: suspend () -> Unit) {
+        scope.launch {
+            try {
+                block()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                reply.success(fallback)
+                throw e
+            } catch (e: Exception) {
+                if (fallback == null) reply.error("internal_error", e.message, null) else reply.success(fallback)
+            }
         }
     }
 

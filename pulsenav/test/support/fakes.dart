@@ -3,11 +3,15 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:pulsenav/core/app_constants.dart';
+import 'package:pulsenav/datamodels/incoming_message.dart';
+import 'package:pulsenav/datamodels/message_bridge_models.dart';
 import 'package:pulsenav/datamodels/preview_geometry.dart';
 import 'package:pulsenav/datamodels/route_event.dart';
 import 'package:pulsenav/datamodels/telemetry_frame.dart';
 import 'package:pulsenav/datamodels/volume_key_event.dart';
 import 'package:pulsenav/providers/auth_provider.dart';
+import 'package:pulsenav/providers/keyboard_provider.dart';
 import 'package:pulsenav/providers/remote_config_provider.dart';
 import 'package:pulsenav/providers/telemetry_provider.dart';
 import 'package:pulsenav/services/firestore_service.dart';
@@ -182,6 +186,237 @@ class FakeNativeBridge extends NativeBridgeService {
     calls.add('setGestureExclusionRects(${rects.length})');
   }
 
+  // ---- Incoming message reader ----
+
+  /// Reply of `getNotificationAccessState`.
+  NotificationAccessState? accessStateReply =
+      const NotificationAccessState(granted: true, connected: true);
+
+  /// Reply of `openNotificationAccessSettings`, `openAppInfoSettings` and
+  /// `rebindListener`.
+  bool settingsOpenReply = true;
+  int openNotificationAccessSettingsCalls = 0;
+  int openAppInfoSettingsCalls = 0;
+  int rebindListenerCalls = 0;
+
+  /// Reply of `getAllowedApps`, and the list last passed to `setAllowedApps`.
+  List<AllowedApp> allowedAppsReply = [];
+  final List<List<AllowedApp>> setAllowedAppsCalls = [];
+
+  /// Reply of `listMessages`. Default: empty.
+  List<IncomingMessage> listMessagesReply = [];
+  int listMessagesCalls = 0;
+
+  /// Replies of `getMessageText` by id. A missing id replies null.
+  Map<String, String?> getMessageTextReply = {};
+  final List<String> getMessageTextCalls = [];
+
+  /// Ids passed to `markRead`, and the reply of `markRead`.
+  final List<String> markReadCalls = [];
+  bool markReadReply = true;
+
+  int clearMessagesCalls = 0;
+
+  /// Reply of `summarizeMessage`. Default: a 2-word summary on device.
+  MessageSummary? summarizeMessageReply =
+      const MessageSummary(summary: 'CALL ME', route: kRouteOnDevice);
+
+  /// Ids passed to `summarizeMessage`, in order.
+  final List<String> summarizeMessageCalls = [];
+
+  /// When set, `summarizeMessage` waits for it (keeps a request running).
+  Completer<void>? summarizeGate;
+
+  /// Controllable `messagePosted`, `messageRemoved` and `listenerState` events.
+  final StreamController<MessageEvent> messageEventController =
+      StreamController<MessageEvent>.broadcast(sync: true);
+
+  @override
+  Future<NotificationAccessState?> getNotificationAccessState() async {
+    calls.add('getNotificationAccessState');
+    return accessStateReply;
+  }
+
+  @override
+  Future<bool> openNotificationAccessSettings() async {
+    openNotificationAccessSettingsCalls++;
+    calls.add('openNotificationAccessSettings');
+    return settingsOpenReply;
+  }
+
+  @override
+  Future<bool> openAppInfoSettings() async {
+    openAppInfoSettingsCalls++;
+    calls.add('openAppInfoSettings');
+    return settingsOpenReply;
+  }
+
+  @override
+  Future<bool> rebindListener() async {
+    rebindListenerCalls++;
+    calls.add('rebindListener');
+    return settingsOpenReply;
+  }
+
+  @override
+  Future<List<AllowedApp>> getAllowedApps() async {
+    calls.add('getAllowedApps');
+    return List<AllowedApp>.of(allowedAppsReply);
+  }
+
+  @override
+  Future<bool> setAllowedApps(List<AllowedApp> entries) async {
+    setAllowedAppsCalls.add(List<AllowedApp>.of(entries));
+    calls.add('setAllowedApps(${entries.length})');
+    allowedAppsReply = List<AllowedApp>.of(entries);
+    return true;
+  }
+
+  @override
+  Future<List<IncomingMessage>> listMessages() async {
+    listMessagesCalls++;
+    calls.add('listMessages');
+    return List<IncomingMessage>.of(listMessagesReply);
+  }
+
+  @override
+  Future<String?> getMessageText(String id) async {
+    getMessageTextCalls.add(id);
+    calls.add('getMessageText($id)');
+    return getMessageTextReply[id];
+  }
+
+  @override
+  Future<bool> markRead(String id) async {
+    markReadCalls.add(id);
+    calls.add('markRead($id)');
+    return markReadReply;
+  }
+
+  @override
+  Future<bool> clearMessages() async {
+    clearMessagesCalls++;
+    calls.add('clearMessages');
+    return true;
+  }
+
+  @override
+  Future<MessageSummary?> summarizeMessage({
+    required String id,
+    required String cloudModel,
+    required String inferenceMode,
+  }) async {
+    summarizeMessageCalls.add(id);
+    calls.add('summarizeMessage($id)');
+    final gate = summarizeGate;
+    if (gate != null) await gate.future;
+    return summarizeMessageReply;
+  }
+
+  /// Reply of `sendReply`, and the calls in order.
+  SendReplyResult sendReplyReply = SendReplyResult.handed;
+  final List<({String id, String text, int confirmationId})> sendReplyCalls =
+      [];
+
+  /// Reply of `launchSmsCompose`, and the calls in order.
+  HandOffResult launchSmsComposeReply = HandOffResult.launched;
+  final List<({SmsRecipient recipient, String text, int confirmationId})>
+      launchSmsComposeCalls = [];
+
+  /// Reply of `shareText`, and the calls in order.
+  HandOffResult shareTextReply = HandOffResult.launched;
+  final List<({String text, int confirmationId})> shareTextCalls = [];
+
+  @override
+  Future<SendReplyResult> sendReply({
+    required String id,
+    required String text,
+    required int confirmationId,
+  }) async {
+    sendReplyCalls.add((id: id, text: text, confirmationId: confirmationId));
+    calls.add('sendReply($confirmationId)');
+    return sendReplyReply;
+  }
+
+  @override
+  Future<HandOffResult> launchSmsCompose({
+    required SmsRecipient recipient,
+    required String text,
+    required int confirmationId,
+  }) async {
+    launchSmsComposeCalls.add(
+        (recipient: recipient, text: text, confirmationId: confirmationId));
+    calls.add('launchSmsCompose(${recipient.kind.name}, $confirmationId)');
+    return launchSmsComposeReply;
+  }
+
+  @override
+  Future<HandOffResult> shareText({
+    required String text,
+    required int confirmationId,
+  }) async {
+    shareTextCalls.add((text: text, confirmationId: confirmationId));
+    calls.add('shareText($confirmationId)');
+    return shareTextReply;
+  }
+
+  /// Reply of `getContactPermissionState`.
+  ContactPermissionState? getContactPermissionStateReply =
+      const ContactPermissionState(granted: true, blocked: false);
+
+  /// Reply of `requestContactPermission`, and the call count.
+  ContactPermissionResult requestContactPermissionReply =
+      ContactPermissionResult.granted;
+  int requestContactPermissionCalls = 0;
+
+  /// Reply of `listContactPage` by page number (missing page: failed), and
+  /// the pages requested in order.
+  Map<int, ContactPage> listContactPageReply = {};
+  final List<int> listContactPageCalls = [];
+
+  /// Reply of `pickContact`, and the call count.
+  PickContactResult pickContactReply = PickContactResult.cancelled;
+  int pickContactCalls = 0;
+
+  int clearContactListCalls = 0;
+
+  @override
+  Future<ContactPermissionState?> getContactPermissionState() async {
+    calls.add('getContactPermissionState');
+    return getContactPermissionStateReply;
+  }
+
+  @override
+  Future<ContactPermissionResult> requestContactPermission() async {
+    requestContactPermissionCalls++;
+    calls.add('requestContactPermission');
+    return requestContactPermissionReply;
+  }
+
+  @override
+  Future<ContactPage> listContactPage(int page) async {
+    listContactPageCalls.add(page);
+    calls.add('listContactPage($page)');
+    return listContactPageReply[page] ?? ContactPage.failed;
+  }
+
+  @override
+  Future<PickContactResult> pickContact() async {
+    pickContactCalls++;
+    calls.add('pickContact');
+    return pickContactReply;
+  }
+
+  @override
+  Future<bool> clearContactList() async {
+    clearContactListCalls++;
+    calls.add('clearContactList');
+    return true;
+  }
+
+  @override
+  Stream<MessageEvent> get messageEvents => messageEventController.stream;
+
   @override
   Future<int?> getPreviewTextureId() async => null;
   @override
@@ -229,6 +464,7 @@ List<Override> fakeOverrides({
   FirestoreService? firestore,
 }) =>
     [
+      keyboardConfirmationSeedProvider.overrideWithValue(0),
       nativeBridgeServiceProvider.overrideWithValue(bridge ?? FakeNativeBridge()),
       remoteConfigServiceProvider.overrideWith((ref) {
         final s = RemoteConfigService(FakeRemoteConfigClient());

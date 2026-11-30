@@ -49,6 +49,8 @@ private class FakeAi(private val behavior: suspend () -> FormatResult) : AiDeleg
         calls++
         return behavior()
     }
+    override suspend fun summarizeMessage(body: String, cloudModel: String, inferenceMode: String): FormatResult =
+        FormatResult.NoResult
 }
 
 private class FakeScreen(private val failure: Exception? = null) : ScreenDelegate {

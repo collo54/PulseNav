@@ -100,6 +100,15 @@ class HybridAiDelegate(
         return scope.async { extractor.formatMessage(text, cloudModel, mode) }.await()
     }
 
+    override suspend fun summarizeMessage(body: String, cloudModel: String, inferenceMode: String): FormatResult {
+        val mode = if (!cloudFallbackEnabled()) {
+            InferenceModeName.ONLY_ON_DEVICE
+        } else {
+            modeOf(inferenceMode) ?: InferenceModeName.PREFER_ON_DEVICE
+        }
+        return scope.async { extractor.summarizeMessage(body, cloudModel, mode) }.await()
+    }
+
     override fun setReadingMode(mode: String) {
         readingMode = mode
     }

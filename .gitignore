@@ -42,3 +42,7 @@ emulator-data/
 # Screenshots
 /UI UX -20261123T185914Z-1-001
 /adb-Check
+# Release APKs are published as GitHub Release assets, never committed
+releases/
+*.apk
+*.aab

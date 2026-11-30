@@ -4,7 +4,6 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/morse_codec.dart';
 import '../datamodels/telemetry_frame.dart';
 import '../datamodels/tactile_read_result.dart';
 import '../datamodels/volume_key_event.dart';
@@ -22,7 +21,6 @@ import '../ui/haptics/tactile_feedback.dart';
 import '../ui/morse_haptic_signatures.dart';
 import '../ui/widgets/camera_permission_panel.dart';
 import '../ui/widgets/deep_verify_controls.dart';
-import '../ui/widgets/morse_oscilloscope.dart';
 import '../ui/widgets/rotated_preview_box.dart';
 import '../ui/widgets/status_chip.dart';
 import '../ui/widgets/telemetry_badges.dart';
@@ -217,31 +215,10 @@ class _LiveReaderScreenState extends ConsumerState<LiveReaderScreen>
               onOpenSettings: () => unawaited(
                   ref.read(cameraPermissionProvider.notifier).openSettings()),
             ),
-            oscilloscope: const _OscilloscopePanel(),
             quickControls: const _ModeControls(),
           ),
         ),
       ),
-    );
-  }
-}
-
-class _OscilloscopePanel extends ConsumerWidget {
-  const _OscilloscopePanel();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final frame = ref.watch(telemetryProvider).value;
-    final result = ref.watch(aiReaderProvider.select((s) => s.lastResult));
-    final raw = frame?.ocrSnippet ?? result?.rawOcrSnippet ?? '';
-    final morse = (result != null && result.morsePreview.isNotEmpty)
-        ? result.morsePreview
-        : MorseCodec.toMorseString(raw);
-    return MorseOscilloscope(
-      symbol: frame?.symbol ?? MorseSymbol.idle,
-      timestampMs: frame?.timestampMs ?? 0,
-      rawText: raw,
-      morseString: morse,
     );
   }
 }

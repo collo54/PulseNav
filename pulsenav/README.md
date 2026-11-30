@@ -4,6 +4,8 @@ PulseNav is a text reader for people who are deafblind, including people who als
 
 The same user can also write a reply on the [tactile keyboard](#tactile-keyboard). They type letter by letter on four large touch quadrants and feel every character in Morse before typing it. Firebase AI Logic then adds spaces and punctuation, and the phone shows the message in large print for a hearing or sighted person.
 
+The [Message Reader](#message-reader) reads incoming messages from WhatsApp, SMS and other messaging apps by touch, as a short Morse summary. The user replies from the same tactile keyboard.
+
 The project overview is in the root [README](../README.md).
 
 - Flutter UI and state (Riverpod), Kotlin native pipeline (CameraX, MediaPipe Hand Landmarker, ML Kit Text Recognition, haptics).
@@ -15,22 +17,24 @@ The project overview is in the root [README](../README.md).
 1. [Prerequisites and setup](#prerequisites-and-setup)
 2. [Build, run and test](#build-run-and-test)
 3. [Tactile keyboard](#tactile-keyboard)
-4. [Hybrid routing design](#hybrid-routing-design)
-5. [Routing decision table](#routing-decision-table)
-6. [Register an App Check debug token](#register-an-app-check-debug-token)
-7. [Read the Hybrid Routing Inspector and Logcat](#read-the-hybrid-routing-inspector-and-logcat)
-8. [Debug Inference_Mode override](#debug-inference_mode-override)
-9. [Expected behavior by device](#expected-behavior-by-device)
-10. [Redmi Note 14 smoke test](#redmi-note-14-smoke-test)
-11. [The `aiBackend` Gradle property](#the-aibackend-gradle-property)
-12. [Switch the Firebase project](#switch-the-firebase-project)
-13. [Switching back from the lab project](#switching-back-from-the-lab-project)
-14. [Remote Config template](#remote-config-template)
-15. [Distributing the APK outside Google Play](#distributing-the-apk-outside-google-play)
-16. [Project structure](#project-structure)
-17. [Accessibility stance](#accessibility-stance)
-18. [Visual design](#visual-design)
-19. [License](#license)
+4. [Message Reader](#message-reader)
+5. [Hybrid routing design](#hybrid-routing-design)
+6. [Routing decision table](#routing-decision-table)
+7. [Register an App Check debug token](#register-an-app-check-debug-token)
+8. [Read the Hybrid Routing Inspector and Logcat](#read-the-hybrid-routing-inspector-and-logcat)
+9. [Debug Inference_Mode override](#debug-inference_mode-override)
+10. [Expected behavior by device](#expected-behavior-by-device)
+11. [Redmi Note 14 smoke test](#redmi-note-14-smoke-test)
+12. [The `aiBackend` Gradle property](#the-aibackend-gradle-property)
+13. [Switch the Firebase project](#switch-the-firebase-project)
+14. [Switching back from the lab project](#switching-back-from-the-lab-project)
+15. [Remote Config template](#remote-config-template)
+16. [Distributing the APK outside Google Play](#distributing-the-apk-outside-google-play)
+17. [Deploy the Project_Website](#deploy-the-project_website)
+18. [Project structure](#project-structure)
+19. [Accessibility stance](#accessibility-stance)
+20. [Visual design](#visual-design)
+21. [License](#license)
 
 ## Prerequisites and setup
 
@@ -102,7 +106,7 @@ The tactile keyboard lets the user write a short reply without sight, hearing or
 | Double tap on the same quadrant | Types the character | Confirms anywhere on the screen and opens the Show screen |
 | Swipe left, 64 dp | Deletes the last character | Back to Compose to edit. The message is kept. |
 | Two-finger tap | Clears the message | Ignored |
-| Long press, 800 ms | Formats the message and moves to Review | Ignored |
+| Long press, 800 ms | Formats the message and moves to Review | Opens the destination options (see [Reply and hand-off](#reply-and-hand-off)) |
 
 - At page 1 or page 11 the page stays and the limit pulse plays. After a run of quick presses, the page number plays once, about 400 ms after the last press: first the page-number cue, then the number in Morse.
 - A single tap waits 300 ms for a possible second tap before it plays. A tap that starts while Morse is playing stops the playback instead.
@@ -124,7 +128,7 @@ A long press sends the message, for example `HELLOHOWAREYOU`, as a text-only `fo
 
 ### Show screen
 
-Confirming in Review opens the Show screen. It shows the message as large as it fits, from 48 to 200 sp, and scrolls only when even 48 sp does not fit. It copies the message to the clipboard once and announces "Message copied" or "Copy failed". In high contrast the text is #FFD600 on #000000. **Done**, full width and 72 dp high, or the system back action returns to an empty keyboard on page 1.
+Confirming in Review opens the Show screen. The Review instruction reads "Double tap to show. Hold to send. Swipe left to edit." It shows the message as large as it fits, from 48 to 200 sp, and scrolls only when even 48 sp does not fit. It copies the message to the clipboard once and announces "Message copied" or "Copy failed". In high contrast the text is #FFD600 on #000000. **Done**, full width and 72 dp high, or the system back action returns to an empty keyboard on page 1.
 
 ### Keyboard cues
 
@@ -144,6 +148,77 @@ Each state has its own vibration, separate from Morse dots and dashes. Timings a
 | Empty | Empty quadrant, or nothing to delete, clear or format | 90 | 60 |
 
 Some vibrators have no amplitude control, the Redmi Note 14 among them. Android then ignores the amplitudes and reads the timings as off and on, starting with off. The app converts every cue to a plain on/off pattern with a leading 0 ms pause (`HapticPatterns.toLegacyPattern`), so pulses stay pulses. This applies to every raw cue in the app, including those of the Live Reader.
+
+## Message Reader
+
+The Message Reader reads incoming messages by touch and lets the user reply without sight, hearing or speech. The spec is in [`.kiro/specs/incoming-message-reader`](../.kiro/specs/incoming-message-reader).
+
+### Setup and consent
+
+- On the Calibration screen, the **Messages** card sits directly below the **Tactile keyboard** card. It shows "Access on" or "Access off" and the unread count. **Open message reader** opens the setup screen while Notification access is off or no summary choice was made, and the reader otherwise.
+- The setup screen shows the Prominent_Disclosure text first, then **Use AI summaries** (recommended) and **Keep messages on this phone**. Neither is preselected. Back records no answer. The choice can be changed later with the **AI summaries** switch. A changed disclosure text resets the choice.
+- **Open settings** opens the Notification access page. On Android 13 and later a sideloaded app first needs App info, then the menu, then **Allow restricted settings**. The screen explains this and offers **Open App info**.
+- Switches turn each messaging app on or off: Google Messages, Messages (Xiaomi), Messages (Samsung), WhatsApp, WhatsApp Business, Telegram and Signal. Other apps are never read.
+- The Contacts section shows the Contacts_Disclosure and **Allow contacts**, the only place that asks for the Contacts permission. It is optional: without it, choosing a contact uses the system contact picker.
+- **Read the privacy policy** opens the in-app policy viewer.
+
+### Reading messages
+
+- `MessageListenerService` (a `NotificationListenerService`) reads only MessagingStyle and message-category notifications from the allow-list. It keeps at most 20 messages in memory, newest first, with the body cut to 500 characters. Nothing is written to disk, Firestore or a server, and no body, sender or number is logged.
+- A new message plays the message-ready cue, even while the app is in the background.
+- The reader screen lists the messages with sender, app, time and an "Unread" marker, and shows the selected message text for a helper.
+- On open it selects the newest unread message and plays its summary in Morse after the ready pattern. A finished playback marks it read.
+- Volume Down selects the next older message and Volume Up the next newer one. The ends play the limit pulse and do not wrap. The summary starts after a 350 to 450 ms pause in key presses. Keys are ignored while a summary is being made.
+- A single tap replays the summary, or stops it while it plays. A double tap, or the **Reply** half of the bottom bar, opens the tactile keyboard to reply to the selected message. **Clear messages**, the other half, empties the list.
+- If Notification access is turned off, the reader plays the failure cue once and shows no messages.
+
+### Summaries
+
+- `summarizeMessage` sends the stored body (never the sender or number) through the same hybrid `GenerativeModel` with `RequestPurpose.SummarizeMessage`. The prompt is in `ai/SummaryPrompt.kt`.
+- With **Use AI summaries** the mode is `PREFER_ON_DEVICE`, so the cloud model answers on phones without AICore. Otherwise it is `ONLY_ON_DEVICE`.
+- The reply is sanitized to at most five words and 40 characters from the 41 keyboard characters. If there is no usable answer within 12000 ms, or the phone is offline with no on-device model, the first words of the message are used (or `NEW MESSAGE`) and the offline-fallback cue plays first.
+- Summaries are cached per message in memory and replayed without a new request.
+
+### Reply and hand-off
+
+After formatting, a long press in Review opens the destination options. The volume keys step through them, a single tap replays the option's Morse label, a double tap selects it and swipe left returns to Review.
+
+| Option | Morse label | What happens |
+|---|---|---|
+| Reply to sender | `R` + sender | Fires the messaging app's own reply action (RemoteInput). No app switch. Back to Compose on success. |
+| Message sender | `M` + sender | Opens the SMS app with the sender's number and the text filled in. Fails with the failure cue when no number can be derived. |
+| Choose contact | `C` | Opens the tactile contact page, or the system contact picker without the Contacts permission. |
+| Share | `S` | Opens the Android share sheet with the text. |
+
+- Every selection carries a Confirmation_Id that never repeats in an app run. Kotlin acts at most once per id, so a double tap never sends twice.
+- If the reply action has expired, the Reply option is removed and the next option plays.
+- A hand-off plays its cue first, then opens the other app, where someone must press send. Back in PulseNav the return cue plays and the keyboard is in Review with the message kept.
+
+### Contact page
+
+- With the Contacts permission, contacts with a phone number fill the four quadrants, four to a page: starred first, then recent message senders, then the rest by name, at most 200.
+- Each quadrant shows the name and a Morse label of up to 20 characters. Volume keys change the page, a single tap plays the label and a double tap opens the SMS app for that contact. Swipe left returns to the destination options.
+- Phone numbers never reach Dart. The list holds opaque tokens and is dropped when the page closes or after 10 minutes idle.
+
+### Message cues
+
+| Cue | When | Timings | Amplitudes |
+|---|---|---|---|
+| Message ready | A new message arrived | 60, 50, 60, 50, 350 | 255, 0, 255, 0, 160 |
+| Destination opened | Destination options opened | 150, 60, 150 | 200, 0, 200 |
+| Reply sent | Reply handed to the messaging app | 300, 100, 300 | 255, 0, 255 |
+| Hand-off launched | Before another app opens | 500, 120, 100 | 160, 0, 255 |
+| Hand-off returned | Back from the other app | 100, 100, 500 | 255, 0, 120 |
+| Action failed | Nothing was sent | 500, 100, 500, 100, 500 | 255, 0, 255, 0, 255 |
+
+### Privacy and terms
+
+- The **Privacy and terms** card on the Calibration screen opens the privacy policy and the terms in an in-app viewer. It loads https://pulse-nav.web.app/privacy or `/terms` with JavaScript off, and shows the bundled copy from `web/` when offline or after 8 seconds.
+- `docs/play-data-disclosure.md` at the workspace root holds the Google Play Data safety answers. A test checks that it matches the privacy page.
+
+### Permissions
+
+The merged manifest adds only `READ_CONTACTS` and the notification listener service. It declares no SMS, call-log, `QUERY_ALL_PACKAGES` or accessibility-service permission. `MergedManifestPolicyTest` fails the build on any of them.
 
 ## Hybrid routing design
 
@@ -240,7 +315,7 @@ Rules:
 
 ### Hybrid Routing Inspector
 
-The inspector is a widget in the Live Reader screen. On a tablet or wide screen it sits in the right pane below the Oscilloscope. On a phone it is an expandable panel that is collapsed by default and shows a one-line summary.
+The inspector is a widget in the Live Reader screen. On a tablet or wide screen it sits in the right pane below the mode controls. On a phone it is an expandable panel that is collapsed by default and shows a one-line summary.
 
 | Part | What it shows |
 |---|---|
@@ -285,9 +360,9 @@ route requestedMode=PREFER_ON_DEVICE onDeviceStatus=UNAVAILABLE actualRoute=inCl
 | `latencyMs` | Request time in milliseconds |
 | `appCheck` | `debug` or `playIntegrity` |
 | `aiBackend` | `googleAI` or `vertexAI` |
-| `purpose` | `formatMessage` on tactile keyboard requests. Absent on Smart Glance and Deep Verify. |
+| `purpose` | `formatMessage` on tactile keyboard requests and `summarizeMessage` on message summaries. Absent on Smart Glance and Deep Verify. |
 
-The line never contains prompt text, OCR text or tokens. Tactile keyboard requests add `purpose=formatMessage` and never log the message text or the model answer.
+The line never contains prompt text, OCR text or tokens. Tactile keyboard requests add `purpose=formatMessage` and message summaries add `purpose=summarizeMessage`. Neither logs the message text, the sender or the model answer.
 
 ## Debug Inference_Mode override
 
@@ -421,6 +496,22 @@ The files are in `build/app/outputs/flutter-apk/`:
 - `app-arm64-v8a-release.apk`: publish this one. It fits almost all current phones.
 - `app-armeabi-v7a-release.apk`: publish it as well for older 32-bit phones.
 
+### Publish a GitHub Release
+
+The APKs are published as GitHub Release assets at https://github.com/collo54/PulseNav/releases/latest, never committed. The workspace `.gitignore` excludes `releases/`, `*.apk` and `*.aab`. From the workspace root, with the [GitHub CLI](https://cli.github.com/) logged in (`gh auth login`):
+
+```powershell
+$v = "v1.0.0"
+New-Item -ItemType Directory -Force "releases\$v"
+foreach ($abi in "arm64-v8a","armeabi-v7a","x86_64") { Copy-Item "pulsenav\build\app\outputs\flutter-apk\app-$abi-release.apk" "releases\$v\pulsenav-$v-$abi.apk" }
+Get-ChildItem "releases\$v\*.apk" | ForEach-Object { "{0}  {1}" -f (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower(), $_.Name } | Set-Content "releases\$v\SHA256SUMS.txt"
+gh release create $v --title "PulseNav $v" --notes-file "releases\$v\RELEASE_NOTES.md" --draft
+gh release upload $v "releases\$v\SHA256SUMS.txt" (Get-ChildItem "releases\$v\*.apk")
+gh release edit $v --draft=false --latest
+```
+
+On a slow connection, upload the APKs one at a time. The website Download page links to `releases/latest` (`lib/core/download_urls.dart`), so a new release needs no code change.
+
 ### How judges install it
 
 1. Download the APK on the phone.
@@ -430,6 +521,7 @@ The files are in `build/app/outputs/flutter-apk/`:
 5. Grant the camera permission on first launch.
 6. The Reader opens in Smart Glance mode. Volume Up runs Smart Glance and Volume Down runs Deep Verify.
 7. To write a reply, open the Calibration screen and choose **Open tactile keyboard**.
+8. For the Message Reader, choose **Open message reader** on the Calibration screen and turn on Notification access. If the switch is greyed out, open App info for PulseNav, tap the menu and choose **Allow restricted settings** first.
 
 ### Device requirement
 
@@ -451,6 +543,21 @@ The AI reads need App Check to pass Play Integrity with the "device integrity" v
 
 `android/app/proguard-rules.pro` keeps the MediaPipe, protobuf and Flogger classes (and suppresses warnings for autovalue and `javax.lang.model`). Keep these rules. Without them R8 strips classes the hand-landmark model needs, and the release camera shows "Camera unavailable" even though debug builds work.
 
+## Deploy the Project_Website
+
+The website and the Policy_Pages (`/privacy`, `/terms`) are served by Firebase Hosting from `build/web`. The Hosting config has no `predeploy` hook, so run the three steps yourself, in this order:
+
+```powershell
+# from pulsenav/
+flutter build web -t lib/main_web.dart --release --no-web-resources-cdn
+dart run tool/check_web_build.dart
+
+# from the workspace root
+firebase deploy --only hosting
+```
+
+`tool/check_web_build.dart` exits nonzero and prints the path when `build/web` holds any `.apk` or `.aab` file, or when a file under `privacy/` or `terms/` still contains an `[[OWNER:` placeholder. It exits 2 when `build/web` is missing. Do not deploy after a failure. The deploy changes no Firestore rule, Remote Config template or Auth setting.
+
 ## Project structure
 
 ```text
@@ -463,9 +570,12 @@ pulsenav/
     providers/            Riverpod providers and notifiers
     services/             Native bridge, Firestore, Auth, App Check, Remote Config
     screens/              Initialization, Live Reader, Calibration
+    website/              Project_Website pages (lib/main_web.dart is the web entry point)
     layouts/              Mobile and tablet layouts
-    ui/                   Design system tokens, haptics helpers, screens (tactile keyboard, Show screen) and widgets
+    ui/                   Design system tokens, haptics helpers, screens (tactile keyboard, Show screen, Message Reader, setup, policy viewer) and widgets
   assets/fonts/           Plus Jakarta Sans (500, 600, 700, 800) and its OFL.txt
+  web/privacy, web/terms  Static Policy_Pages, also bundled for the offline viewer
+  tool/                   check_web_build.dart deploy check
   test/                   Flutter tests (test/support holds generators)
   android/app/
     build.gradle.kts      Dependencies, aiBackend property, BuildConfig
@@ -473,7 +583,8 @@ pulsenav/
     src/main/kotlin/com/pulsenav/app/
       MainActivity.kt, PulseNavApplication.kt
       ai/                 Hybrid extractor, RoutePolicy, EscalationPolicy, route log formatter, keyboard prompt
-      bridge/             PulseNavBridge, argument validation
+      bridge/             PulseNavBridge, argument validation, bridge contract
+      notifications/      Notification listener, message store, reply and hand-off, contacts
       haptics/            Morse waveform, tactile haptics, on/off fallback for vibrators without amplitude control
       vision/             CameraX analyzer, alignment state machine
     src/main/assets/      hand_landmarker.task (downloaded, git-ignored)
@@ -493,6 +604,7 @@ PulseNav is Morse-only and has no audio output. It does not use text-to-speech, 
 - TalkBack: all controls and status pills have spoken labels, so a caregiver or a user with a refreshable Braille display can operate the app with TalkBack on. The distilled text and category are exposed as a live region, so TalkBack and Braille displays announce each new result. The camera preview is excluded from the accessibility tree and described by text ("Camera active, finger tracked").
 - TalkBack can speak while the phone vibrates, but the app itself never plays audio.
 - On the Live Reader screen, physical Volume Up runs Smart Glance and Volume Down runs Deep Verify, each with one short tick. The system volume popup is suppressed there; on every other screen the keys change the system volume. The Morse unit is changed with the sliders on the Calibration screen (new users start at 250 ms with a 6.0 inter-letter gap).
+- On the Message Reader, Volume Down selects the next older message and Volume Up the next newer one. In the destination options they step through the options, and on the contact page they change the page.
 - On the tactile keyboard, Volume Down moves to the next page and Volume Up to the previous page. The keys never start Smart Glance or Deep Verify there, and the Show screen ignores them. Keyboard Morse uses the same Morse unit and gaps as the Reader.
 - On phones whose vibrator has no amplitude control, every haptic cue is converted to a plain on/off pattern, so pulses and pauses keep their rhythm.
 

@@ -11,6 +11,8 @@ import com.pulsenav.app.ai.RealHybridModelGateway
 import com.pulsenav.app.ai.RealOnDeviceAdmin
 import com.pulsenav.app.ai.RouteReporter
 import com.pulsenav.app.haptics.TactileReaderHaptics
+import com.pulsenav.app.notifications.HandOffLauncher
+import com.pulsenav.app.notifications.ReplySender
 import com.pulsenav.app.vision.AlignmentEvent
 import com.pulsenav.app.vision.FingerOcrAnalyzer
 import io.flutter.plugin.common.BinaryMessenger
@@ -29,6 +31,7 @@ object BridgeFactory {
         textureRegistry: TextureRegistry,
         permissions: PermissionDelegate = NoOpPermissionDelegate(),
         screen: ScreenDelegate = NoOpScreenDelegate(),
+        contacts: ContactsDelegate = NoOpContactsDelegate(),
     ): WiredBridge {
         // The delegates need the bridge's emit and the bridge needs the delegates: late-bind through a holder.
         val holder = EmitHolder()
@@ -74,7 +77,14 @@ object BridgeFactory {
             aiBackend = { gateway.backendWireName },
         )
 
-        val bridge = PulseNavBridge(messenger, camera, haptics, ai, permissions, screen)
+        val bridge = PulseNavBridge(
+            messenger, camera, haptics, ai, permissions, screen,
+            messageSystem = AndroidMessageSystemDelegate(activity),
+            replySender = ReplySender(activity),
+            handOff = HandOffLauncher(activity),
+            contactNumber = contacts::numberFor,
+            contacts = contacts,
+        )
         holder.target = bridge
         return WiredBridge(bridge, ai)
     }

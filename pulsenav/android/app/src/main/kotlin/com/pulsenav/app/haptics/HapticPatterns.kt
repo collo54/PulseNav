@@ -8,6 +8,10 @@ object HapticPatterns {
     const val SNAP_MS = 50L
     const val SNAP_AMPLITUDE = 160
 
+    /** messageReady cue; identical to MessageHapticSignatures.messageReady() in Dart (requirement 8.1). */
+    val MESSAGE_READY_TIMINGS: LongArray = longArrayOf(60, 50, 60, 50, 350)
+    val MESSAGE_READY_AMPLITUDES: IntArray = intArrayOf(255, 0, 255, 0, 160)
+
     /** Prefix as alternating vibrate/pause durations with a matching amplitude per entry. */
     fun prefix(category: String?): Waveform? = when (category) {
         "dosage" -> flat(longArrayOf(45, 70, 45))
